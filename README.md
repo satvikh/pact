@@ -4,6 +4,14 @@ Put money behind your word.
 
 Pact is a hackathon iOS accountability app where users create personal commitments, lock a small stake, submit proof, and let a private circle of friends validate whether they followed through.
 
+## Repo Layout
+
+This repo is intentionally split into three clear areas:
+
+- `mobile/`: self-contained Expo app
+- `backend/`: self-contained Fastify API
+- `supabase/`: shared database config and migrations
+
 ## Overview
 
 Pact is a social accountability app with lightweight onchain escrow framing.
@@ -133,14 +141,14 @@ The backend is the source of truth for product state during the MVP.
 
 ### Backend Architecture
 
-The backend keeps product state in Supabase and isolates chain behavior behind `src/modules/chain`.
+The backend keeps product state in Supabase and organizes logic by domain inside `backend/src/modules`.
 
-- `src/modules/commitments`: create/list/detail APIs and lifecycle orchestration
-- `src/modules/proof`: proof submission is represented by `proof_submissions`
-- `src/modules/votes`: voting is represented by `votes`
-- `src/modules/resolution`: majority approval helpers and timeline construction
-- `src/modules/chain`: demo token balances, escrow interface, Solana RPC health
-- `src/routes`: existing user, wallet, and circle routes
+- `backend/src/modules/commitments`: create/list/detail APIs and lifecycle orchestration
+- `backend/src/modules/chain`: demo token balances, escrow interface, and Solana RPC health
+- `backend/src/modules/users`: bootstrap users and return wallet details
+- `backend/src/modules/wallets`: wallet persistence and balance APIs
+- `backend/src/modules/circles`: circle creation and retrieval
+- `backend/src/modules/dev`: demo-only helper routes
 
 For demo reliability, `ESCROW_MODE=mocked` is the preferred local mode. It preserves the same backend interface as token escrow while storing balances and escrow records in Postgres.
 
@@ -338,39 +346,58 @@ Tone should stay tight, modern, and product-like.
 
 ## Local Development
 
-Install dependencies:
+Install backend dependencies:
 
 ```bash
+cd backend
+npm install
+```
+
+Install mobile dependencies:
+
+```bash
+cd mobile
 npm install
 ```
 
 Start the backend:
 
 ```bash
-npm run dev:backend
+cd backend
+npm run dev
+```
+
+Start the mobile app:
+
+```bash
+cd mobile
+npm start
 ```
 
 Build check:
 
 ```bash
+cd backend
 npm run build
 ```
 
 Run focused backend tests:
 
 ```bash
-npm run test:backend
+cd backend
+npm test
 ```
 
 Reset the local Supabase database:
 
 ```bash
+cd backend
 npm run supabase:reset
 ```
 
 ## Environment
 
-Create a `.env` file with the backend settings used by `src/lib/env.ts`.
+Create `backend/.env` with the backend settings used by `backend/src/lib/env.ts`.
 
 Common values include:
 
