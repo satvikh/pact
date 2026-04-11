@@ -24,6 +24,9 @@ export class AppError extends Error {
 export const badRequest = (message: string, details?: unknown) =>
   new AppError(400, "BAD_REQUEST", message, details);
 
+export const invalidPublicKey = (publicKey: string) =>
+  badRequest("Malformed Solana public key", { publicKey });
+
 export const conflict = (message: string, details?: unknown) =>
   new AppError(409, "CONFLICT", message, details);
 
