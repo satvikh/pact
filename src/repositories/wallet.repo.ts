@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase.js";
-import type { DbWallet } from "../types/user.js";
+import type { DbWallet } from "../types.js";
 
 type CreateWalletInput = {
   userId: string;

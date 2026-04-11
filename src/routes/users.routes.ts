@@ -5,7 +5,7 @@ import { bootstrapUser } from "../services/user.service.js";
 import {
   bootstrapUserBodySchema,
   type BootstrapUserResponse,
-} from "../types/user.js";
+} from "../types.js";
 
 export const registerUserRoutes = async (app: FastifyInstance) => {
   app.post<{ Reply: BootstrapUserResponse | ErrorResponse }>(

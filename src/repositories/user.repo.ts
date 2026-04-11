@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase.js";
-import type { DbUser } from "../types/user.js";
+import type { DbUser } from "../types.js";
 
 type CreateUserInput = {
   name: string;

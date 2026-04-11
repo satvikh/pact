@@ -1,7 +1,7 @@
 import { Keypair } from "@solana/web3.js";
 
 import { createWallet } from "../repositories/wallet.repo.js";
-import type { DbWallet } from "../types/user.js";
+import type { DbWallet } from "../types.js";
 
 type GeneratedWallet = {
   publicKey: string;
