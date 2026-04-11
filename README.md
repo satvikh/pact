@@ -1,4 +1,4 @@
-# Pact
+# Pact - HackSMU
 
 Put money behind your word.
 
