@@ -7,7 +7,7 @@ import type {
   DbUser,
   DbWallet,
   UserDto,
-} from "../types.js";
+} from "../types/user.js";
 
 const isDuplicateEmailError = (error: unknown): boolean => {
   return (
