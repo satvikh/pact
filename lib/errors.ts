@@ -1,0 +1,71 @@
+import { ZodError } from "zod";
+
+export type ErrorResponse = {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+};
+
+export class AppError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(statusCode: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export const badRequest = (message: string, details?: unknown) =>
+  new AppError(400, "BAD_REQUEST", message, details);
+
+export const conflict = (message: string, details?: unknown) =>
+  new AppError(409, "CONFLICT", message, details);
+
+export const internal = (message = "Something went wrong", details?: unknown) =>
+  new AppError(500, "INTERNAL_SERVER_ERROR", message, details);
+
+export const toErrorResponse = (
+  error: unknown,
+): { statusCode: number; body: ErrorResponse } => {
+  if (error instanceof AppError) {
+    return {
+      statusCode: error.statusCode,
+      body: {
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.details === undefined ? {} : { details: error.details }),
+        },
+      },
+    };
+  }
+
+  if (error instanceof ZodError) {
+    return {
+      statusCode: 400,
+      body: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Request validation failed",
+          details: error.flatten(),
+        },
+      },
+    };
+  }
+
+  return {
+    statusCode: 500,
+    body: {
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Something went wrong",
+      },
+    },
+  };
+};
