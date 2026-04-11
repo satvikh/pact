@@ -1,0 +1,378 @@
+# Pact
+
+Put money behind your word.
+
+Pact is a hackathon iOS accountability app where users create personal commitments, lock a small stake, submit proof, and let a private circle of friends validate whether they followed through.
+
+## Overview
+
+Pact is a social accountability app with lightweight onchain escrow framing.
+
+A user makes a commitment like:
+
+- "I will do 5 Leetcodes today"
+- "I will go to the gym 4 times this week"
+- "I will finish my resume by tonight"
+
+They attach a stake, invite trusted validators, submit proof, and the group votes to approve or reject the result.
+
+- If approved, the user gets their stake back
+- If rejected, the stake is forfeited based on the selected rule
+
+This project is being built as a hackathon MVP, not a full startup product.
+
+## Why Pact
+
+Most habit and accountability apps rely on reminders and streaks.
+
+Pact adds consequence.
+
+By putting a small amount of money behind a promise and letting trusted friends verify completion, commitments feel more real, more social, and harder to ignore.
+
+## Core Flow
+
+1. User opens the app
+2. User creates a commitment
+3. User sets a stake amount
+4. User invites 2 to 3 validators
+5. Stake is locked
+6. User submits proof
+7. Validators vote approve or reject
+8. The commitment resolves and funds are distributed
+
+## MVP Scope
+
+The current MVP focuses on the core loop:
+
+- Wallet connected state or mocked wallet state
+- Create commitment flow
+- Invite validators
+- Commitment detail screen
+- Proof submission
+- Validator voting UI
+- Outcome and resolution state
+- Dashboard with commitment statuses
+
+## Out of Scope
+
+To keep the build tight and demoable, Pact is not prioritizing:
+
+- Full backend architecture
+- Advanced wallet onboarding
+- Anti-cheat systems
+- AI proof verification
+- Public leaderboards
+- Tokenomics
+- NFT mechanics
+- Complex dispute resolution
+- Social feed
+- Android or web support
+
+## Platform
+
+Pact is an iOS app built for a hackathon setting.
+
+Preferred stack:
+
+- SwiftUI
+- iOS 17+
+- Mock data first
+- Dark mode first
+- Native-feeling interactions
+
+Blockchain integration is optional and only worth adding if it improves the demo without slowing down execution.
+
+## Backend
+
+This repository contains the Pact backend MVP.
+
+Current backend stack:
+
+- TypeScript
+- Node.js
+- Fastify
+- Zod
+- Supabase
+- Solana RPC integration
+- ESM modules
+
+Implemented backend capabilities:
+
+- `POST /users/bootstrap`
+- `GET /wallets/:publicKey/balance`
+- `POST /circles`
+- `GET /circles`
+- `GET /circles/:circleId`
+
+Backend responsibilities:
+
+- App-managed users
+- Backend-generated Solana wallets
+- Circle and commitment metadata
+- Frontend-friendly app state
+- Proof and voting state when added
+
+Onchain responsibilities:
+
+- Money logic
+- Escrow credibility
+- Wallet-related behavior
+
+The backend is the source of truth for product state during the MVP.
+
+## Product Rules
+
+For the MVP, the rules stay intentionally simple:
+
+- Validator group size: 2 to 3 people
+- Proof type: screenshot only
+- Success rule: majority approval
+- Payout rule:
+  - Success returns the stake
+  - Failure forfeits the stake
+- Statuses:
+  - `active`
+  - `awaiting_proof`
+  - `awaiting_votes`
+  - `won`
+  - `lost`
+
+## Key Screens
+
+### Home / Dashboard
+
+Displays:
+
+- Active commitments
+- Awaiting proof
+- Awaiting votes
+- Resolved commitments
+
+Each card includes:
+
+- Title
+- Stake
+- Deadline
+- Validator count
+- Status
+- Progress
+
+### Create Commitment
+
+Fields:
+
+- Title
+- Description
+- Stake amount
+- Deadline
+- Proof type
+- Validators
+
+### Commitment Detail
+
+Shows:
+
+- Full commitment info
+- Stake amount
+- Deadline or countdown
+- Proof section
+- Validators
+- Vote tally
+- Activity timeline
+- Resolution rule
+
+### Submit Proof
+
+Simple proof submission flow:
+
+- Screenshot upload or placeholder
+- Optional note
+- Submit button
+
+### Voting UI
+
+Validators can:
+
+- View proof
+- Approve
+- Reject
+- See vote count and remaining voters
+
+### Resolution State
+
+Clear end states:
+
+- Won
+- Lost
+- Awaiting proof
+- Awaiting votes
+
+## Design Direction
+
+Pact should feel:
+
+- Dark
+- Serious
+- Premium
+- Credible
+- Social
+- Slightly competitive
+
+Theme:
+
+> Mission control for promises.
+
+Visual style:
+
+- Near-black or charcoal background
+- Elevated dark cards
+- Off-white primary text
+- Muted gray secondary text
+- Electric green or cobalt accent
+- Muted red for fail states
+- Clean typography
+- Strong numeric hierarchy
+
+Avoid:
+
+- Crypto casino vibes
+- Meme coin aesthetics
+- Playful habit tracker visuals
+- Neon overload
+- Overdesigned glassmorphism
+
+## Product Copy
+
+- Put money behind your word.
+- Awaiting your proof
+- 2 of 3 validators approved
+- Escrow ready to resolve
+- Commitment completed
+
+Tone should stay tight, modern, and product-like.
+
+## Data Model
+
+### User
+
+- `id`
+- `name`
+- `avatar`
+
+### Commitment
+
+- `id`
+- `title`
+- `description`
+- `stakeAmount`
+- `deadline`
+- `proofType`
+- `status`
+- `creator`
+- `validators`
+- `proof`
+- `votes`
+- `createdAt`
+
+### ProofSubmission
+
+- `image`
+- `note`
+- `submittedAt`
+
+### Vote
+
+- `validatorId`
+- `decision`
+- `votedAt`
+
+## Local Development
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the backend:
+
+```bash
+npm run dev
+```
+
+Build check:
+
+```bash
+npm run build
+```
+
+Reset the local Supabase database:
+
+```bash
+npm run supabase:reset
+```
+
+## Environment
+
+Create a `.env` file with the backend settings used by `src/lib/env.ts`.
+
+Common values include:
+
+```bash
+PORT=5001
+SUPABASE_URL=...
+SUPABASE_SECRET_KEY=...
+SOLANA_RPC_URL=...
+WALLET_ENCRYPTION_KEY=...
+```
+
+## Demo Narrative
+
+Recommended demo story:
+
+1. Create a commitment: "Do 5 Leetcodes today"
+2. Lock a small stake
+3. Invite 3 friends
+4. Submit screenshot proof
+5. 2 friends approve
+6. Commitment resolves successfully
+7. Show final `won` state on the dashboard
+
+## Success Criteria
+
+A strong demo should make judges understand the product in under 10 seconds.
+
+The demo should clearly show:
+
+- A real commitment
+- Money at stake
+- Proof submission
+- Friend validation
+- A clear outcome
+
+The product should feel polished and believable, even if some behavior is mocked.
+
+## Build Philosophy
+
+Optimize for:
+
+- Speed
+- Clarity
+- Polish
+- Demo value
+- Tight scope
+- Strong UX decisions
+
+Prefer:
+
+- Simple over scalable
+- Elegant over clever
+- Shippable over theoretical
+
+## Status
+
+Pact is currently a hackathon MVP in active development.
+
+## Name
+
+Pact is a private accountability app where users back commitments with a stake and let trusted friends verify follow-through.
