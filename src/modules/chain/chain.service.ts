@@ -1,0 +1,214 @@
+import { env } from "../../lib/env.js";
+import { badRequest, conflict, notFound } from "../../lib/errors.js";
+import {
+  createDemoEscrow,
+  findDemoEscrowById,
+  updateDemoEscrowStatus,
+  type DemoEscrowRecord,
+} from "./escrow.service.js";
+import { checkSolanaRpcHealth, parseSolanaPublicKey } from "./solana.service.js";
+import { findDemoBalance, upsertDemoBalance, type DemoBalanceRecord } from "./token.service.js";
+import type {
+  ChainConfig,
+  ChainHealth,
+  ChainService,
+  EscrowActionParams,
+  EscrowStatus,
+  LockStakeParams,
+  TokenBalance,
+} from "./chain.types.js";
+
+const config: ChainConfig = {
+  environment: env.SOLANA_ENVIRONMENT,
+  escrowMode: env.ESCROW_MODE,
+  tokenSymbol: env.TOKEN_SYMBOL,
+  tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+  rpcUrl: env.SOLANA_RPC_URL,
+};
+
+const toBalance = (record: DemoBalanceRecord, walletAddress: string): TokenBalance => ({
+  walletAddress,
+  amount: Number(record.amount),
+  tokenSymbol: env.TOKEN_SYMBOL,
+  tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+  environment: env.SOLANA_ENVIRONMENT,
+  escrowMode: env.ESCROW_MODE,
+});
+
+const toEscrowStatus = (record: DemoEscrowRecord): EscrowStatus => ({
+  reference: record.id,
+  commitmentId: record.commitment_id,
+  status: record.status,
+  amount: Number(record.amount),
+  tokenSymbol: env.TOKEN_SYMBOL,
+  tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+  environment: env.SOLANA_ENVIRONMENT,
+  mode: env.ESCROW_MODE,
+  walletAddress: record.wallet_address,
+});
+
+export class DemoChainService implements ChainService {
+  getConfig(): ChainConfig {
+    return config;
+  }
+
+  async getHealth(): Promise<ChainHealth> {
+    const rpcOk = await checkSolanaRpcHealth();
+
+    return {
+      ok: env.ESCROW_MODE === "mocked" || rpcOk,
+      mode: env.ESCROW_MODE,
+      environment: env.SOLANA_ENVIRONMENT,
+      rpcOk,
+      details:
+        env.ESCROW_MODE === "mocked"
+          ? "Mocked escrow is active; RPC is informational for wallet validation."
+          : undefined,
+    };
+  }
+
+  async ensureUserTokenAccount(walletAddress: string): Promise<TokenBalance> {
+    parseSolanaPublicKey(walletAddress);
+
+    const existing = await findDemoBalance(walletAddress);
+    if (existing) {
+      return toBalance(existing, walletAddress);
+    }
+
+    const created = await upsertDemoBalance({
+      walletAddress,
+      amount: 0,
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
+
+    return toBalance(created, walletAddress);
+  }
+
+  async getUserTokenBalance(walletAddress: string): Promise<TokenBalance> {
+    return this.ensureUserTokenAccount(walletAddress);
+  }
+
+  async fundDemoWallet(walletAddress: string, amount: number): Promise<TokenBalance> {
+    if (amount <= 0 || amount > env.MAX_DEMO_STAKE_AMOUNT) {
+      throw badRequest("Demo funding amount must be between 0 and the demo cap", {
+        max: env.MAX_DEMO_STAKE_AMOUNT,
+      });
+    }
+
+    const current = await this.ensureUserTokenAccount(walletAddress);
+    if (current.amount >= amount) {
+      return current;
+    }
+
+    const funded = await upsertDemoBalance({
+      walletAddress,
+      amount,
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
+
+    return toBalance(funded, walletAddress);
+  }
+
+  async lockStake(params: LockStakeParams): Promise<EscrowStatus> {
+    const current = await this.ensureUserTokenAccount(params.walletAddress);
+
+    if (params.amount <= 0 || params.amount > env.MAX_DEMO_STAKE_AMOUNT) {
+      throw badRequest("Stake amount must be between 0 and the demo cap", {
+        max: env.MAX_DEMO_STAKE_AMOUNT,
+      });
+    }
+
+    if (current.amount < params.amount) {
+      throw conflict("Insufficient demo stablecoin balance", {
+        walletAddress: params.walletAddress,
+        available: current.amount,
+        required: params.amount,
+      });
+    }
+
+    await upsertDemoBalance({
+      walletAddress: params.walletAddress,
+      amount: current.amount - params.amount,
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
+
+    const escrow = await createDemoEscrow({
+      commitmentId: params.commitmentId,
+      walletAddress: params.walletAddress,
+      amount: params.amount,
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+      mode: env.ESCROW_MODE,
+    });
+
+    return toEscrowStatus(escrow);
+  }
+
+  async releaseStake(params: EscrowActionParams): Promise<EscrowStatus> {
+    const escrow = await this.requireEscrow(params.escrowReference, params.commitmentId);
+
+    if (escrow.status === "released") {
+      return toEscrowStatus(escrow);
+    }
+
+    if (escrow.status === "forfeited") {
+      throw conflict("Escrow was already forfeited", {
+        escrowReference: params.escrowReference,
+      });
+    }
+
+    const balance = await this.ensureUserTokenAccount(escrow.wallet_address);
+    await upsertDemoBalance({
+      walletAddress: escrow.wallet_address,
+      amount: balance.amount + Number(escrow.amount),
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
+
+    return toEscrowStatus(await updateDemoEscrowStatus(escrow.id, "released"));
+  }
+
+  async forfeitStake(params: EscrowActionParams): Promise<EscrowStatus> {
+    const escrow = await this.requireEscrow(params.escrowReference, params.commitmentId);
+
+    if (escrow.status === "forfeited") {
+      return toEscrowStatus(escrow);
+    }
+
+    if (escrow.status === "released") {
+      throw conflict("Escrow was already released", {
+        escrowReference: params.escrowReference,
+      });
+    }
+
+    return toEscrowStatus(await updateDemoEscrowStatus(escrow.id, "forfeited"));
+  }
+
+  async getEscrowStatus(reference: string): Promise<EscrowStatus | null> {
+    const escrow = await findDemoEscrowById(reference);
+    return escrow ? toEscrowStatus(escrow) : null;
+  }
+
+  private async requireEscrow(
+    reference: string,
+    commitmentId: string,
+  ): Promise<DemoEscrowRecord> {
+    const escrow = await findDemoEscrowById(reference);
+
+    if (!escrow || escrow.commitment_id !== commitmentId) {
+      throw notFound("Escrow reference not found", { reference, commitmentId });
+    }
+
+    return escrow;
+  }
+}
+
+export const chainService = new DemoChainService();

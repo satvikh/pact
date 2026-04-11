@@ -6,7 +6,12 @@ export const bootstrapUserBodySchema = z.object({
   avatarUrl: z.string().trim().url().nullable().optional(),
 });
 
+export const getUserWalletParamsSchema = z.object({
+  userId: z.string().uuid(),
+});
+
 export type BootstrapUserBody = z.infer<typeof bootstrapUserBodySchema>;
+export type GetUserWalletParams = z.infer<typeof getUserWalletParamsSchema>;
 
 export type UserDto = {
   id: string;
@@ -18,11 +23,20 @@ export type UserDto = {
 
 export type WalletDto = {
   publicKey: string;
+  demoTokenBalance?: number;
+  tokenSymbol?: string;
+  tokenMintAddress?: string;
+  environment?: string;
+  escrowMode?: string;
 };
 
 export type BootstrapUserResponse = {
   user: UserDto;
   wallet: WalletDto;
+};
+
+export type GetUserWalletResponse = {
+  wallet: Required<WalletDto>;
 };
 
 export type DbUser = {

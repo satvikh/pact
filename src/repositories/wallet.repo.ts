@@ -24,3 +24,34 @@ export const createWallet = async (input: CreateWalletInput): Promise<DbWallet> 
 
   return data as DbWallet;
 };
+
+export const findWalletByUserId = async (userId: string): Promise<DbWallet | null> => {
+  const { data, error } = await supabase
+    .from("wallets")
+    .select("id,user_id,public_key,encrypted_private_key,created_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbWallet | null;
+};
+
+export const findWalletsByUserIds = async (userIds: string[]): Promise<DbWallet[]> => {
+  if (userIds.length === 0) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("wallets")
+    .select("id,user_id,public_key,encrypted_private_key,created_at")
+    .in("user_id", userIds);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as DbWallet[];
+};

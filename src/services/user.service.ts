@@ -1,11 +1,14 @@
-import { conflict, internal } from "../lib/errors.js";
-import { createUser, findUserByEmail } from "../repositories/user.repo.js";
+import { chainService } from "../modules/chain/chain.service.js";
+import { internal, notFound } from "../lib/errors.js";
+import { createUser, findUserByEmail, findUsersByIds } from "../repositories/user.repo.js";
+import { findWalletByUserId } from "../repositories/wallet.repo.js";
 import { createWalletForUser } from "./wallet.service.js";
 import type {
   BootstrapUserBody,
   BootstrapUserResponse,
   DbUser,
   DbWallet,
+  GetUserWalletResponse,
   UserDto,
 } from "../types/user.js";
 
@@ -39,21 +42,55 @@ export const bootstrapUser = async (
   const existingUser = await findUserByEmail(input.email);
 
   if (existingUser) {
-    throw conflict("A user with this email already exists", { email: input.email });
+    const existingWallet = await findWalletByUserId(existingUser.id);
+    const wallet = existingWallet ?? (await createWalletForUser(existingUser.id));
+    await chainService.ensureUserTokenAccount(wallet.public_key);
+    return toBootstrapResponse(existingUser, wallet);
   }
 
   try {
     const user = await createUser(input);
     const wallet = await createWalletForUser(user.id);
+    await chainService.ensureUserTokenAccount(wallet.public_key);
 
     return toBootstrapResponse(user, wallet);
   } catch (error) {
     if (isDuplicateEmailError(error)) {
-      throw conflict("A user with this email already exists", { email: input.email });
+      const user = await findUserByEmail(input.email);
+      if (user) {
+        const wallet = (await findWalletByUserId(user.id)) ?? (await createWalletForUser(user.id));
+        await chainService.ensureUserTokenAccount(wallet.public_key);
+        return toBootstrapResponse(user, wallet);
+      }
     }
 
     throw internal("Could not bootstrap user", {
       cause: error instanceof Error ? error.message : String(error),
     });
   }
+};
+
+export const getUserWallet = async (userId: string): Promise<GetUserWalletResponse> => {
+  const users = await findUsersByIds([userId]);
+  if (users.length === 0) {
+    throw notFound("User not found", { userId });
+  }
+
+  const wallet = await findWalletByUserId(userId);
+  if (!wallet) {
+    throw notFound("Wallet not found", { userId });
+  }
+
+  const balance = await chainService.getUserTokenBalance(wallet.public_key);
+
+  return {
+    wallet: {
+      publicKey: wallet.public_key,
+      demoTokenBalance: balance.amount,
+      tokenSymbol: balance.tokenSymbol,
+      tokenMintAddress: balance.tokenMintAddress,
+      environment: balance.environment,
+      escrowMode: balance.escrowMode,
+    },
+  };
 };

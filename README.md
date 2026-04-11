@@ -99,10 +99,20 @@ Current backend stack:
 Implemented backend capabilities:
 
 - `POST /users/bootstrap`
+- `GET /users/:userId/wallet`
 - `GET /wallets/:publicKey/balance`
+- `POST /commitments`
+- `GET /commitments`
+- `GET /commitments/:id`
+- `POST /commitments/:id/submit-proof`
+- `POST /commitments/:id/votes`
+- `POST /commitments/:id/resolve`
+- `POST /dev/fund-wallet`
+- `POST /dev/reset-demo`
 - `POST /circles`
 - `GET /circles`
 - `GET /circles/:circleId`
+- `GET /health`
 
 Backend responsibilities:
 
@@ -112,13 +122,53 @@ Backend responsibilities:
 - Frontend-friendly app state
 - Proof and voting state when added
 
-Onchain responsibilities:
+Chain responsibilities:
 
-- Money logic
-- Escrow credibility
+- Stablecoin-denominated demo balances
+- Mocked escrow by default
+- Optional SPL-token-backed implementation behind the same service interface
 - Wallet-related behavior
 
 The backend is the source of truth for product state during the MVP.
+
+### Backend Architecture
+
+The backend keeps product state in Supabase and isolates chain behavior behind `src/modules/chain`.
+
+- `src/modules/commitments`: create/list/detail APIs and lifecycle orchestration
+- `src/modules/proof`: proof submission is represented by `proof_submissions`
+- `src/modules/votes`: voting is represented by `votes`
+- `src/modules/resolution`: majority approval helpers and timeline construction
+- `src/modules/chain`: demo token balances, escrow interface, Solana RPC health
+- `src/routes`: existing user, wallet, and circle routes
+
+For demo reliability, `ESCROW_MODE=mocked` is the preferred local mode. It preserves the same backend interface as token escrow while storing balances and escrow records in Postgres.
+
+### Commitment Lifecycle
+
+The MVP lifecycle is intentionally direct:
+
+1. Create a commitment with 2 or 3 validators.
+2. Lock a `DEMO_USDC` stake in mocked escrow.
+3. Move to `awaiting_proof`.
+4. Submit one screenshot proof.
+5. Move to `awaiting_votes`.
+6. Assigned validators vote `approve` or `reject`.
+7. Resolve automatically once majority is determined, or when all votes are in.
+8. `won` releases the stake back to the creator wallet; `lost` forfeits it.
+
+Resolved or cancelled commitments cannot receive more votes.
+
+### Demo Token Flow
+
+Pact is not a trading app. The MVP supports one non-mainnet demo stablecoin only:
+
+- Symbol: `DEMO_USDC`
+- Environments: `devnet` or `localnet`
+- Default mint placeholder: `DEMO_USDC_MOCK_MINT`
+- Default escrow mode: `mocked`
+
+Use `POST /dev/fund-wallet` with `ENABLE_DEV_ROUTES=true` to ensure a user wallet has at least the requested demo balance before creating a commitment. Repeating the same request is safe.
 
 ## Product Rules
 
@@ -297,13 +347,19 @@ npm install
 Start the backend:
 
 ```bash
-npm run dev
+npm run dev:backend
 ```
 
 Build check:
 
 ```bash
 npm run build
+```
+
+Run focused backend tests:
+
+```bash
+npm run test:backend
 ```
 
 Reset the local Supabase database:
@@ -320,10 +376,32 @@ Common values include:
 
 ```bash
 PORT=5001
+NODE_ENV=development
 SUPABASE_URL=...
 SUPABASE_SECRET_KEY=...
-SOLANA_RPC_URL=...
-WALLET_ENCRYPTION_KEY=...
+SOLANA_RPC_URL=https://api.devnet.solana.com
+SOLANA_ENVIRONMENT=devnet
+SOLANA_DEMO_TOKEN_MINT=DEMO_USDC_MOCK_MINT
+ESCROW_MODE=mocked
+ENABLE_DEV_ROUTES=true
+```
+
+### Seed Demo Users And Funds
+
+Create or reuse a user:
+
+```bash
+curl -s -X POST http://127.0.0.1:5001/users/bootstrap \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Ava","email":"ava@example.com"}'
+```
+
+Fund the user with demo stablecoins:
+
+```bash
+curl -s -X POST http://127.0.0.1:5001/dev/fund-wallet \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"USER_ID_FROM_BOOTSTRAP","amount":100}'
 ```
 
 ## Demo Narrative

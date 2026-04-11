@@ -3,6 +3,10 @@ import Fastify from "fastify";
 
 import { env } from "./lib/env.js";
 import { toErrorResponse } from "./lib/errors.js";
+import { supabase } from "./lib/supabase.js";
+import { chainService } from "./modules/chain/chain.service.js";
+import { registerCommitmentRoutes } from "./modules/commitments/commitment.routes.js";
+import { registerDevRoutes } from "./modules/dev/dev.routes.js";
 import { registerCircleRoutes } from "./routes/circles.routes.js";
 import { registerUserRoutes } from "./routes/users.routes.js";
 import { registerWalletRoutes } from "./routes/wallets.routes.js";
@@ -19,10 +23,33 @@ export const buildServer = async () => {
   await registerUserRoutes(app);
   await registerWalletRoutes(app);
   await registerCircleRoutes(app);
+  await registerCommitmentRoutes(app);
+  await registerDevRoutes(app);
 
-  app.get("/health", async () => ({
-    ok: true,
-  }));
+  app.get("/health", async () => {
+    const { error } = await supabase.from("users").select("id").limit(1);
+    const chain = await chainService.getHealth();
+
+    return {
+      ok: !error && chain.ok,
+      app: {
+        ok: true,
+        nodeEnv: env.NODE_ENV,
+      },
+      db: {
+        ok: !error,
+        details: error?.message,
+      },
+      chain,
+      config: {
+        environment: env.SOLANA_ENVIRONMENT,
+        escrowMode: env.ESCROW_MODE,
+        tokenSymbol: env.TOKEN_SYMBOL,
+        tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+        devRoutesEnabled: env.ENABLE_DEV_ROUTES,
+      },
+    };
+  });
 
   app.setErrorHandler((error, request, reply) => {
     request.log.error(error);

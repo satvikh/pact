@@ -30,6 +30,9 @@ export const invalidPublicKey = (publicKey: string) =>
 export const conflict = (message: string, details?: unknown) =>
   new AppError(409, "CONFLICT", message, details);
 
+export const forbidden = (message: string, details?: unknown) =>
+  new AppError(403, "FORBIDDEN", message, details);
+
 export const notFound = (message: string, details?: unknown) =>
   new AppError(404, "NOT_FOUND", message, details);
 

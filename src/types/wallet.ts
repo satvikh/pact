@@ -8,8 +8,11 @@ export type WalletBalanceParams = z.infer<typeof walletBalanceParamsSchema>;
 
 export type WalletBalance = {
   publicKey: string;
-  lamports: number;
-  solBalance: number;
+  demoTokenBalance: number;
+  tokenSymbol: string;
+  tokenMintAddress: string;
+  environment: string;
+  escrowMode: string;
 };
 
 export type WalletBalanceResponse = {
