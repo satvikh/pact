@@ -3,6 +3,7 @@ import Fastify from "fastify";
 
 import { env } from "./lib/env.js";
 import { toErrorResponse } from "./lib/errors.js";
+import { registerCircleRoutes } from "./routes/circles.routes.js";
 import { registerUserRoutes } from "./routes/users.routes.js";
 import { registerWalletRoutes } from "./routes/wallets.routes.js";
 
@@ -17,6 +18,7 @@ export const buildServer = async () => {
 
   await registerUserRoutes(app);
   await registerWalletRoutes(app);
+  await registerCircleRoutes(app);
 
   app.get("/health", async () => ({
     ok: true,

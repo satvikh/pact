@@ -21,6 +21,23 @@ export const findUserByEmail = async (email: string): Promise<DbUser | null> => 
   return data as DbUser | null;
 };
 
+export const findUsersByIds = async (userIds: string[]): Promise<DbUser[]> => {
+  if (userIds.length === 0) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("users")
+    .select("id,name,email,avatar_url,created_at")
+    .in("id", userIds);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as DbUser[];
+};
+
 export const createUser = async (input: CreateUserInput): Promise<DbUser> => {
   const { data, error } = await supabase
     .from("users")

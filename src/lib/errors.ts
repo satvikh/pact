@@ -30,6 +30,9 @@ export const invalidPublicKey = (publicKey: string) =>
 export const conflict = (message: string, details?: unknown) =>
   new AppError(409, "CONFLICT", message, details);
 
+export const notFound = (message: string, details?: unknown) =>
+  new AppError(404, "NOT_FOUND", message, details);
+
 export const internal = (message = "Something went wrong", details?: unknown) =>
   new AppError(500, "INTERNAL_SERVER_ERROR", message, details);
 
