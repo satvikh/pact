@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pact — Design 03: Signal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #040912;
+  --surface: #070E1C;
+  --card: #0A1426;
+  --card-border: #0F1F3D;
+  --cobalt: #3B82F6;
+  --cobalt-dim: rgba(59,130,246,0.08);
+  --cobalt-glow: rgba(59,130,246,0.15);
+  --text-primary: #C8D8F0;
+  --text-secondary: #4A6A9A;
+  --text-muted: #1E2E4A;
+  --green: #22C55E;
+  --red: #EF4444;
+  --amber: #F59E0B;
+}
+
+body {
+  background: var(--bg);
+  font-family: 'IBM Plex Mono', monospace;
+  min-height: 100vh;
+  padding: 60px 40px 80px;
+}
+
+/* Grid overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Scanning line animation */
+body::after {
+  content: '';
+  position: fixed;
+  left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(59,130,246,0.3), transparent);
+  animation: scan 8s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes scan {
+  0% { top: -1px; }
+  100% { top: 100vh; }
+}
+
+#app {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 64px;
+}
+
+.page-header {
+  width: 100%;
+  max-width: 1480px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 28px;
+  animation: appear 0.6s ease both;
+}
+
+@keyframes appear {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tag { font-size: 10px; color: var(--cobalt); letter-spacing: 0.2em; opacity: 0.6; margin-bottom: 8px; }
+.design-name { font-size: 52px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; line-height: 1; }
+.design-name span { color: var(--cobalt); }
+.num-right { font-size: 48px; font-weight: 300; color: var(--text-muted); text-align: right; line-height: 1; }
+.desc-right { font-size: 10px; color: var(--text-secondary); margin-top: 6px; text-align: right; }
+
+.phones-row {
+  display: flex; gap: 28px; align-items: flex-start;
+  max-width: 1480px; width: 100%;
+  animation: appear 0.6s 0.1s ease both;
+}
+
+.phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.phone-label { font-size: 9px; color: var(--text-muted); letter-spacing: 0.12em; text-transform: uppercase; }
+
+.iphone {
+  width: 340px; height: 740px;
+  background: #050A18;
+  border-radius: 52px;
+  border: 7px solid #0C1630;
+  position: relative; overflow: hidden;
+  box-shadow: 0 0 0 1px #101E3A, 0 0 40px rgba(59,130,246,0.05), 0 50px 100px rgba(0,0,0,0.95);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.iphone:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 1px #101E3A, 0 0 60px rgba(59,130,246,0.1), 0 60px 120px rgba(0,0,0,0.95);
+}
+
+.island {
+  position: absolute; top: 13px; left: 50%; transform: translateX(-50%);
+  width: 118px; height: 34px; background: #000; border-radius: 20px; z-index: 10;
+}
+
+.status-bar {
+  position: absolute; top: 0; left: 0; right: 0; height: 58px;
+  display: flex; align-items: flex-end; justify-content: space-between;
+  padding: 0 24px 8px; z-index: 9;
+  font-size: 11px; color: var(--text-primary);
+}
+
+.screen {
+  position: absolute; top: 58px; left: 0; right: 0; bottom: 0;
+  overflow: hidden; background: var(--bg); padding: 18px 16px;
+}
+
+/* ── SHARED COMPONENTS ── */
+.app-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.logo { font-size: 16px; font-weight: 700; color: var(--text-primary); letter-spacing: 0.1em; }
+.logo span { color: var(--cobalt); }
+
+.sys-tag {
+  display: flex; align-items: center; gap: 5px;
+  border: 1px solid var(--card-border); border-radius: 4px;
+  padding: 4px 8px; font-size: 8px; color: var(--cobalt); letter-spacing: 0.1em;
+}
+.sys-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--cobalt); animation: pulse-blue 2s infinite; }
+
+@keyframes pulse-blue {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(59,130,246,0.4); }
+  50% { opacity: 0.7; box-shadow: 0 0 0 4px rgba(59,130,246,0); }
+}
+
+/* HUD-style data block */
+.hud-block {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 4px; padding: 12px 14px; margin-bottom: 8px;
+  position: relative; overflow: hidden;
+}
+.hud-block::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--cobalt);
+}
+.hud-block.amber::before { background: var(--amber); }
+.hud-block.muted::before { background: var(--text-muted); }
+
+.hud-title { font-size: 11px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; letter-spacing: 0.01em; }
+.hud-row { display: flex; align-items: center; gap: 8px; }
+.hud-stake { font-size: 13px; font-weight: 700; color: var(--cobalt); }
+.hud-stake.amber { color: var(--amber); }
+.hud-stake.muted { color: var(--text-muted); }
+.hud-time { font-size: 9px; color: var(--text-secondary); }
+.hud-badge {
+  margin-left: auto; font-size: 7px; letter-spacing: 0.1em; text-transform: uppercase;
+  border: 1px solid currentColor; padding: 2px 5px; border-radius: 2px;
+}
+.hud-badge.blue { color: var(--cobalt); }
+.hud-badge.amber { color: var(--amber); }
+.hud-badge.muted { color: var(--text-muted); }
+
+.unit-row { display: flex; gap: 3px; margin-top: 6px; }
+.unit-block { width: 14px; height: 14px; border: 1px solid var(--card-border); display: flex; align-items: center; justify-content: center; font-size: 6px; color: var(--text-secondary); }
+
+/* Section divider */
+.section-divider {
+  height: 1px; background: var(--card-border); margin: 10px 0;
+  position: relative;
+}
+.section-divider::before {
+  content: attr(data-label);
+  position: absolute; left: 0; top: -8px;
+  font-size: 8px; color: var(--cobalt); opacity: 0.5; letter-spacing: 0.15em;
+  text-transform: uppercase; background: var(--bg); padding-right: 6px;
+}
+
+/* ── ESCROW STATUS ── */
+.escrow-panel {
+  background: var(--cobalt-dim); border: 1px solid rgba(59,130,246,0.15);
+  border-radius: 4px; padding: 12px 14px; margin-bottom: 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.ep-label { font-size: 8px; color: var(--cobalt); opacity: 0.6; letter-spacing: 0.12em; margin-bottom: 4px; }
+.ep-val { font-size: 20px; font-weight: 700; color: var(--cobalt); letter-spacing: -0.01em; }
+.ep-sub { font-size: 8px; color: var(--text-secondary); text-align: right; line-height: 1.9; }
+
+/* ── DETAIL ── */
+.nav-back { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; font-size: 8px; color: var(--text-secondary); letter-spacing: 0.1em; }
+.chevron { display: inline-block; width: 8px; height: 8px; border-left: 1.5px solid var(--text-secondary); border-bottom: 1.5px solid var(--text-secondary); transform: rotate(45deg); }
+
+.det-title { font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 12px; line-height: 1.3; letter-spacing: 0.01em; }
+.big-num { font-size: 52px; font-weight: 700; color: var(--cobalt); line-height: 1; letter-spacing: -0.02em; }
+.big-num-label { font-size: 7px; color: var(--text-muted); letter-spacing: 0.15em; margin-bottom: 14px; margin-top: 3px; }
+
+.data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.data-cell { background: var(--card); border: 1px solid var(--card-border); padding: 8px 10px; }
+.dc-val { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+.dc-key { font-size: 7px; color: var(--text-muted); letter-spacing: 0.1em; margin-top: 3px; }
+
+.rule-line { background: #06101E; border: 1px solid var(--card-border); padding: 8px 10px; margin-bottom: 12px; font-size: 9px; color: var(--cobalt); opacity: 0.8; }
+
+.personnel-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--card-border); }
+.p-block { width: 24px; height: 24px; border: 1px solid var(--card-border); display: flex; align-items: center; justify-content: center; font-size: 8px; color: var(--text-secondary); flex-shrink: 0; }
+.p-name { flex: 1; font-size: 10px; font-weight: 500; color: var(--text-primary); letter-spacing: 0.02em; }
+.p-status { font-size: 8px; }
+.p-status.pending { color: var(--text-muted); }
+.p-status.approved { color: var(--green); }
+
+.action-btn {
+  background: var(--cobalt); color: #040912; border: none;
+  padding: 12px; width: 100%; font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-align: center;
+  margin-top: 12px; cursor: pointer;
+}
+
+/* ── SUBMIT PROOF ── */
+.modal-top { width: 32px; height: 3px; background: var(--card-border); margin: 0 auto 18px; }
+.modal-hdr { font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; letter-spacing: 0.02em; }
+.modal-sub { font-size: 9px; color: var(--text-secondary); margin-bottom: 18px; }
+
+.upload-zone {
+  border: 1px solid rgba(59,130,246,0.2); padding: 28px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  margin-bottom: 14px; background: var(--cobalt-dim);
+}
+.u-circle { width: 40px; height: 40px; border: 1px solid rgba(59,130,246,0.3); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.u-main { font-size: 11px; font-weight: 600; color: var(--text-primary); letter-spacing: 0.02em; }
+.u-sub { font-size: 8px; color: var(--text-muted); }
+
+.field-lbl { font-size: 8px; color: var(--text-muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 5px; }
+.field-box { background: var(--card); border: 1px solid var(--card-border); padding: 9px 11px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; min-height: 68px; }
+
+/* ── VOTE ── */
+.vote-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.vote-ttl { font-size: 13px; font-weight: 700; color: var(--text-primary); letter-spacing: 0.02em; }
+.sub-info { font-size: 8px; color: var(--text-secondary); margin-bottom: 8px; }
+
+.proof-frame { height: 108px; background: linear-gradient(135deg, #070F20 0%, #0D1830 100%); border: 1px solid var(--card-border); display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--text-muted); margin-bottom: 8px; }
+.proof-note { background: var(--card); border: 1px solid var(--card-border); padding: 9px 11px; font-size: 9px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px; }
+
+.tally-hud { display: flex; align-items: center; justify-content: space-between; background: #06101E; border: 1px solid var(--card-border); padding: 8px 11px; margin-bottom: 10px; }
+.tally-lbl { font-size: 7px; color: var(--text-muted); letter-spacing: 0.12em; text-transform: uppercase; }
+.tally-val { font-size: 16px; font-weight: 700; color: var(--cobalt); }
+
+.vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.btn-a { background: var(--cobalt); color: #040912; padding: 11px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; cursor: pointer; }
+.btn-r { background: transparent; color: var(--red); border: 1px solid rgba(239,68,68,0.35); padding: 11px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; cursor: pointer; }
+
+.blink { animation: blink 1.5s step-end infinite; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="page-header">
+    <div>
+      <div class="tag">Pact · iOS App · Design Concept</div>
+      <div class="design-name">SIGNAL<span>.</span></div>
+    </div>
+    <div>
+      <div class="num-right">03</div>
+      <div class="desc-right">Mission Control · Cobalt Grid · IBM Plex Mono</div>
+    </div>
+  </div>
+
+  <div class="phones-row">
+
+    <!-- PHONE 1: HOME -->
+    <div class="phone-wrap">
+      <div class="iphone">
+        <div class="island"></div>
+        <div class="status-bar">
+          <span>09:41</span>
+          <span>▲▲▲ LTE ■■■</span>
+        </div>
+        <div class="screen">
+          <div class="app-hdr">
+            <div class="logo">P<span>ACT</span></div>
+            <div class="sys-tag"><div class="sys-dot"></div>ONLINE</div>
+          </div>
+          <div class="escrow-panel">
+            <div>
+              <div class="ep-label">ESCROW_TOTAL</div>
+              <div class="ep-val">$85.00</div>
+            </div>
+            <div class="ep-sub">3 ACTIVE<br>COMMITMENTS</div>
+          </div>
+          <div class="section-divider" data-label="ACTIVE"></div>
+          <div class="hud-block">
+            <div class="hud-title">Ship MVP by Friday</div>
+            <div class="hud-row">
+              <div class="hud-stake">$50</div>
+              <div class="hud-time">T-2D:06H:00M</div>
+              <div class="hud-badge blue">ACTIVE</div>
+            </div>
+            <div class="unit-row"><div class="unit-block">A</div><div class="unit-block">M</div><div class="unit-block">J</div><span style="font-size:7px;color:var(--text-muted);margin-left:4px;align-self:center">3 UNITS</span></div>
+          </div>
+          <div class="section-divider" style="margin-top:10px" data-label="PROOF DUE"></div>
+          <div class="hud-block amber">
+            <div class="hud-title">30min workout streak</div>
+            <div class="hud-row">
+              <div class="hud-stake amber">$20</div>
+              <div class="hud-time" style="color:var(--amber)">T-00:06:00 <span class="blink">█</span></div>
+              <div class="hud-badge amber">PROOF</div>
+            </div>
+            <div class="unit-row"><div class="unit-block">S</div><div class="unit-block">R</div><span style="font-size:7px;color:var(--text-muted);margin-left:4px;align-self:center">2 UNITS</span></div>
+          </div>
+          <div class="section-divider" style="margin-top:10px" data-label="RESOLVED"></div>
+          <div class="hud-block muted">
+            <div class="hud-title" style="color:var(--text-secondary)">Read 10 pages daily</div>
+            <div class="hud-row">
+              <div class="hud-stake muted">$15</div>
+              <div class="hud-time">RESOLVED 3D AGO</div>
+              <div class="hud-badge muted">WON</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-label">01 — Dashboard</div>
+    </div>
+
+    <!-- PHONE 2: DETAIL -->
+    <div class="phone-wrap">
+      <div class="iphone">
+        <div class="island"></div>
+        <div class="status-bar">
+          <span>09:41</span>
+          <span>■■■</span>
+        </div>
+        <div class="screen">
+          <div class="nav-back"><div class="chevron"></div> COMMITMENTS</div>
+          <div style="margin-bottom:8px"><div class="hud-badge blue" style="display:inline-block">ACTIVE</div></div>
+          <div class="det-title">Ship MVP by Friday</div>
+          <div class="big-num">$50</div>
+          <div class="big-num-label">ESCROWED_AMOUNT</div>
+          <div class="data-grid">
+            <div class="data-cell"><div class="dc-val" style="color:var(--amber)">2D 06H</div><div class="dc-key">DEADLINE</div></div>
+            <div class="data-cell"><div class="dc-val">PHOTO</div><div class="dc-key">PROOF_TYPE</div></div>
+            <div class="data-cell"><div class="dc-val">03</div><div class="dc-key">VALIDATORS</div></div>
+            <div class="data-cell"><div class="dc-val" style="color:var(--cobalt)">00/03</div><div class="dc-key">APPROVED</div></div>
+          </div>
+          <div class="rule-line">⟠ REQ: 2/3 VALIDATORS APPROVE</div>
+          <div class="section-divider" data-label="PERSONNEL"></div>
+          <div class="personnel-row"><div class="p-block">A</div><div class="p-name">Alex Chen</div><div class="p-status pending">PENDING</div></div>
+          <div class="personnel-row"><div class="p-block">M</div><div class="p-name">Marcus Lee</div><div class="p-status pending">PENDING</div></div>
+          <div class="personnel-row"><div class="p-block">J</div><div class="p-name">Jordan Park</div><div class="p-status pending">PENDING</div></div>
+          <div class="action-btn">SUBMIT PROOF →</div>
+        </div>
+      </div>
+      <div class="phone-label">02 — Commitment Detail</div>
+    </div>
+
+    <!-- PHONE 3: SUBMIT PROOF -->
+    <div class="phone-wrap">
+      <div class="iphone">
+        <div class="island"></div>
+        <div class="status-bar">
+          <span>09:41</span>
+          <span>■■■</span>
+        </div>
+        <div class="screen">
+          <div class="modal-top"></div>
+          <div class="modal-hdr">SUBMIT PROOF</div>
+          <div class="modal-sub">30min workout streak · $20 at stake</div>
+          <div class="upload-zone">
+            <div class="u-circle">📷</div>
+            <div class="u-main">ADD PHOTO EVIDENCE</div>
+            <div class="u-sub">TAP TO OPEN CAMERA ROLL</div>
+          </div>
+          <div class="field-lbl">Field Notes (Optional)</div>
+          <div class="field-box">"35 min on treadmill, Gold's Gym. HR avg 148 BPM. Tracking data attached to submission..."</div>
+          <div class="rule-line" style="margin-bottom:14px">📍 NOTIFY: Sarah K. / Ryan M.</div>
+          <div class="action-btn" style="width:100%;border:none">TRANSMIT PROOF →</div>
+          <div style="text-align:center;margin-top:10px;font-size:8px;color:var(--text-muted)">VALIDATORS WILL BE ALERTED</div>
+        </div>
+      </div>
+      <div class="phone-label">03 — Submit Proof</div>
+    </div>
+
+    <!-- PHONE 4: VOTING -->
+    <div class="phone-wrap">
+      <div class="iphone">
+        <div class="island"></div>
+        <div class="status-bar">
+          <span>09:41</span>
+          <span>■■■</span>
+        </div>
+        <div class="screen">
+          <div class="vote-hdr">
+            <div class="vote-ttl">VOTE ON PROOF</div>
+            <div class="hud-badge amber" style="display:inline-block">OPEN</div>
+          </div>
+          <div class="sub-info">Alex Chen · transmitted 2h ago</div>
+          <div class="proof-frame">🖼</div>
+          <div class="proof-note">"Shipped auth flow + dashboard. PR #42 merged. Pushed to staging 23:47. Screenshots attached."</div>
+          <div class="tally-hud">
+            <div class="tally-lbl">VOTES_CAST</div>
+            <div class="tally-val">01 / 03</div>
+          </div>
+          <div class="section-divider" data-label="UNIT STATUS"></div>
+          <div class="personnel-row"><div class="p-block">M</div><div class="p-name">Marcus Lee</div><div class="p-status approved">● APPROVED</div></div>
+          <div class="personnel-row"><div class="p-block">J</div><div class="p-name">Jordan Park</div><div class="p-status pending">PENDING <span class="blink">_</span></div></div>
+          <div class="vote-grid">
+            <div class="btn-a">APPROVE ✓</div>
+            <div class="btn-r">REJECT ✕</div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-label">04 — Validator Vote</div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
