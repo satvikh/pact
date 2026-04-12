@@ -178,6 +178,26 @@ Pact is not a trading app. The MVP supports one non-mainnet demo stablecoin only
 
 Use `POST /dev/fund-wallet` with `ENABLE_DEV_ROUTES=true` to ensure a user wallet has at least the requested demo balance before creating a commitment. Repeating the same request is safe.
 
+To mint real devnet SPL `DEMO_USDC` that appears on Solscan, run the wallet seed script from `backend/`:
+
+```bash
+npm run seed:wallets
+```
+
+The script creates a local devnet mint authority keypair if needed, creates a single demo mint if `SOLANA_DEMO_TOKEN_MINT` is still the placeholder, mints tokens into every wallet's associated token account, and mirrors the amount into Supabase when `demo_wallet_balances` exists.
+
+If the public devnet faucet rate-limits the script, fund the printed mint authority address at `https://faucet.solana.com`, then rerun the command.
+
+To make commitment stake locking use real SPL token movement, switch the backend to SPL mode after the seed script has created a real mint:
+
+```bash
+ESCROW_MODE=spl_token
+SOLANA_DEMO_TOKEN_MINT=<real-devnet-mint-from-seed-script>
+SOLANA_SERVER_KEYPAIR_PATH=.devnet-server-keypair.json
+```
+
+In `spl_token` mode, Pact uses the server keypair as the devnet mint authority and vault owner. Locking a stake transfers `DEMO_USDC` from the creator's associated token account into the server vault token account. Winning releases it back to the creator. Losing leaves it in the vault. This is still MVP custody, not a production protocol.
+
 ## Product Rules
 
 For the MVP, the rules stay intentionally simple:

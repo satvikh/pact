@@ -8,6 +8,9 @@
     "start": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "test": "powershell -Command \"$env:SUPABASE_URL='http://localhost:54321'; $env:SUPABASE_SECRET_KEY='test-secret'; npx tsx --test test/*.test.ts\"",
+    "dashboard:dev": "tsx scripts/generateDevDashboard.ts",
+    "distribute:sol": "tsx scripts/distributeDevnetSol.ts",
+    "seed:wallets": "tsx scripts/seedDemoWallets.ts",
     "test:supabase": "tsx scripts/testSupabase.ts",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
@@ -15,6 +18,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
+    "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.0",
     "@supabase/supabase-js": "^2.48.1",
     "dotenv": "^17.4.1",

@@ -39,6 +39,22 @@ export const findWalletByUserId = async (userId: string): Promise<DbWallet | nul
   return data as DbWallet | null;
 };
 
+export const findWalletByPublicKey = async (
+  publicKey: string,
+): Promise<DbWallet | null> => {
+  const { data, error } = await supabase
+    .from("wallets")
+    .select("id,user_id,public_key,encrypted_private_key,created_at")
+    .eq("public_key", publicKey)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbWallet | null;
+};
+
 export const findWalletsByUserIds = async (userIds: string[]): Promise<DbWallet[]> => {
   if (userIds.length === 0) {
     return [];
@@ -48,6 +64,19 @@ export const findWalletsByUserIds = async (userIds: string[]): Promise<DbWallet[
     .from("wallets")
     .select("id,user_id,public_key,encrypted_private_key,created_at")
     .in("user_id", userIds);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as DbWallet[];
+};
+
+export const listWallets = async (): Promise<DbWallet[]> => {
+  const { data, error } = await supabase
+    .from("wallets")
+    .select("id,user_id,public_key,encrypted_private_key,created_at")
+    .order("created_at", { ascending: true });
 
   if (error) {
     throw error;
