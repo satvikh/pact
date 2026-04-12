@@ -1,13 +1,30 @@
+import {
+  getAccount,
+  getAssociatedTokenAddress,
+  getOrCreateAssociatedTokenAccount,
+  mintTo,
+  transfer,
+} from "@solana/spl-token";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { env } from "../../lib/env.js";
 import { badRequest, conflict, notFound } from "../../lib/errors.js";
+import { findWalletByPublicKey } from "../wallets/wallets.repo.js";
 import {
   createDemoEscrow,
   findDemoEscrowById,
   updateDemoEscrowStatus,
   type DemoEscrowRecord,
 } from "./escrow.service.js";
-import { checkSolanaRpcHealth, parseSolanaPublicKey } from "./solana.service.js";
+import {
+  checkSolanaRpcHealth,
+  parseSolanaPublicKey,
+  solanaConnection,
+} from "./solana.service.js";
 import { findDemoBalance, upsertDemoBalance, type DemoBalanceRecord } from "./token.service.js";
+import { keypairFromEncryptedPrivateKey } from "./wallet.service.js";
 import type {
   ChainConfig,
   ChainHealth,
@@ -17,6 +34,9 @@ import type {
   LockStakeParams,
   TokenBalance,
 } from "./chain.types.js";
+
+const DEMO_TOKEN_DECIMALS = 6;
+const PLACEHOLDER_MINT = "DEMO_USDC_MOCK_MINT";
 
 const config: ChainConfig = {
   environment: env.SOLANA_ENVIRONMENT,
@@ -47,6 +67,41 @@ const toEscrowStatus = (record: DemoEscrowRecord): EscrowStatus => ({
   walletAddress: record.wallet_address,
 });
 
+const toBaseUnits = (amount: number): bigint =>
+  BigInt(Math.round(amount * 10 ** DEMO_TOKEN_DECIMALS));
+
+const fromBaseUnits = (amount: bigint): number =>
+  Number(amount) / 10 ** DEMO_TOKEN_DECIMALS;
+
+const getMintPublicKey = (): PublicKey => {
+  if (env.SOLANA_DEMO_TOKEN_MINT === PLACEHOLDER_MINT) {
+    throw badRequest("A real devnet SPL demo token mint is required for spl_token mode", {
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+    });
+  }
+
+  return new PublicKey(env.SOLANA_DEMO_TOKEN_MINT);
+};
+
+const getServerKeypair = (): Keypair => {
+  const keypairPath = path.resolve(
+    process.cwd(),
+    env.SOLANA_SERVER_KEYPAIR_PATH || ".devnet-server-keypair.json",
+  );
+
+  if (!existsSync(keypairPath)) {
+    throw badRequest("Server keypair is required for spl_token mode", {
+      keypairPath,
+      hint: "Run npm run seed:wallets to create a local devnet mint authority keypair.",
+    });
+  }
+
+  const rawKeypair = JSON.parse(readFileSync(keypairPath, "utf8")) as number[];
+  return Keypair.fromSecretKey(Uint8Array.from(rawKeypair));
+};
+
+const isSplTokenMode = (): boolean => env.ESCROW_MODE === "spl_token";
+
 export class DemoChainService implements ChainService {
   getConfig(): ChainConfig {
     return config;
@@ -68,7 +123,27 @@ export class DemoChainService implements ChainService {
   }
 
   async ensureUserTokenAccount(walletAddress: string): Promise<TokenBalance> {
-    parseSolanaPublicKey(walletAddress);
+    const owner = parseSolanaPublicKey(walletAddress);
+
+    if (isSplTokenMode()) {
+      const payer = getServerKeypair();
+      const mint = getMintPublicKey();
+      const tokenAccount = await getOrCreateAssociatedTokenAccount(
+        solanaConnection,
+        payer,
+        mint,
+        owner,
+      );
+
+      return {
+        walletAddress,
+        amount: fromBaseUnits(tokenAccount.amount),
+        tokenSymbol: env.TOKEN_SYMBOL,
+        tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+        environment: env.SOLANA_ENVIRONMENT,
+        escrowMode: env.ESCROW_MODE,
+      };
+    }
 
     const existing = await findDemoBalance(walletAddress);
     if (existing) {
@@ -97,6 +172,50 @@ export class DemoChainService implements ChainService {
       });
     }
 
+    if (isSplTokenMode()) {
+      const payer = getServerKeypair();
+      const mint = getMintPublicKey();
+      const owner = parseSolanaPublicKey(walletAddress);
+      const tokenAccount = await getOrCreateAssociatedTokenAccount(
+        solanaConnection,
+        payer,
+        mint,
+        owner,
+      );
+      const targetAmount = toBaseUnits(amount);
+
+      if (tokenAccount.amount < targetAmount) {
+        await mintTo(
+          solanaConnection,
+          payer,
+          mint,
+          tokenAccount.address,
+          payer.publicKey,
+          targetAmount - tokenAccount.amount,
+        );
+      }
+
+      const updatedAccount = await getAccount(solanaConnection, tokenAccount.address);
+      const updatedAmount = fromBaseUnits(updatedAccount.amount);
+
+      await upsertDemoBalance({
+        walletAddress,
+        amount: updatedAmount,
+        tokenSymbol: env.TOKEN_SYMBOL,
+        tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+        environment: env.SOLANA_ENVIRONMENT,
+      });
+
+      return {
+        walletAddress,
+        amount: updatedAmount,
+        tokenSymbol: env.TOKEN_SYMBOL,
+        tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+        environment: env.SOLANA_ENVIRONMENT,
+        escrowMode: env.ESCROW_MODE,
+      };
+    }
+
     const current = await this.ensureUserTokenAccount(walletAddress);
     if (current.amount >= amount) {
       return current;
@@ -114,6 +233,10 @@ export class DemoChainService implements ChainService {
   }
 
   async lockStake(params: LockStakeParams): Promise<EscrowStatus> {
+    if (isSplTokenMode()) {
+      return this.lockSplTokenStake(params);
+    }
+
     const current = await this.ensureUserTokenAccount(params.walletAddress);
 
     if (params.amount <= 0 || params.amount > env.MAX_DEMO_STAKE_AMOUNT) {
@@ -164,6 +287,11 @@ export class DemoChainService implements ChainService {
       });
     }
 
+    if (isSplTokenMode()) {
+      await this.releaseSplTokenStake(escrow);
+      return toEscrowStatus(await updateDemoEscrowStatus(escrow.id, "released"));
+    }
+
     const balance = await this.ensureUserTokenAccount(escrow.wallet_address);
     await upsertDemoBalance({
       walletAddress: escrow.wallet_address,
@@ -189,6 +317,10 @@ export class DemoChainService implements ChainService {
       });
     }
 
+    if (isSplTokenMode()) {
+      return toEscrowStatus(await updateDemoEscrowStatus(escrow.id, "forfeited"));
+    }
+
     return toEscrowStatus(await updateDemoEscrowStatus(escrow.id, "forfeited"));
   }
 
@@ -208,6 +340,108 @@ export class DemoChainService implements ChainService {
     }
 
     return escrow;
+  }
+
+  private async lockSplTokenStake(params: LockStakeParams): Promise<EscrowStatus> {
+    if (params.amount <= 0 || params.amount > env.MAX_DEMO_STAKE_AMOUNT) {
+      throw badRequest("Stake amount must be between 0 and the demo cap", {
+        max: env.MAX_DEMO_STAKE_AMOUNT,
+      });
+    }
+
+    const wallet = await findWalletByPublicKey(params.walletAddress);
+    if (!wallet) {
+      throw notFound("Wallet private key not found for SPL token stake lock", {
+        walletAddress: params.walletAddress,
+      });
+    }
+
+    const payer = getServerKeypair();
+    const creator = keypairFromEncryptedPrivateKey(wallet.encrypted_private_key);
+    const mint = getMintPublicKey();
+    const owner = parseSolanaPublicKey(params.walletAddress);
+    const stakeBaseUnits = toBaseUnits(params.amount);
+    const userTokenAccount = await getOrCreateAssociatedTokenAccount(
+      solanaConnection,
+      payer,
+      mint,
+      owner,
+    );
+    const vaultTokenAccount = await getOrCreateAssociatedTokenAccount(
+      solanaConnection,
+      payer,
+      mint,
+      payer.publicKey,
+    );
+
+    if (userTokenAccount.amount < stakeBaseUnits) {
+      throw conflict("Insufficient SPL demo token balance", {
+        walletAddress: params.walletAddress,
+        available: fromBaseUnits(userTokenAccount.amount),
+        required: params.amount,
+      });
+    }
+
+    await transfer(
+      solanaConnection,
+      payer,
+      userTokenAccount.address,
+      vaultTokenAccount.address,
+      creator,
+      stakeBaseUnits,
+    );
+
+    const escrow = await createDemoEscrow({
+      commitmentId: params.commitmentId,
+      walletAddress: params.walletAddress,
+      amount: params.amount,
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+      mode: env.ESCROW_MODE,
+    });
+
+    const updatedUserAccount = await getAccount(solanaConnection, userTokenAccount.address);
+    await upsertDemoBalance({
+      walletAddress: params.walletAddress,
+      amount: fromBaseUnits(updatedUserAccount.amount),
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
+
+    return toEscrowStatus(escrow);
+  }
+
+  private async releaseSplTokenStake(escrow: DemoEscrowRecord): Promise<void> {
+    const payer = getServerKeypair();
+    const mint = getMintPublicKey();
+    const owner = parseSolanaPublicKey(escrow.wallet_address);
+    const userTokenAccount = await getOrCreateAssociatedTokenAccount(
+      solanaConnection,
+      payer,
+      mint,
+      owner,
+    );
+    const vaultTokenAccount = await getAssociatedTokenAddress(mint, payer.publicKey);
+
+    await transfer(
+      solanaConnection,
+      payer,
+      vaultTokenAccount,
+      userTokenAccount.address,
+      payer,
+      toBaseUnits(Number(escrow.amount)),
+    );
+
+    const updatedUserAccount = await getAccount(solanaConnection, userTokenAccount.address);
+    await upsertDemoBalance({
+      walletAddress: escrow.wallet_address,
+      amount: fromBaseUnits(updatedUserAccount.amount),
+      tokenSymbol: env.TOKEN_SYMBOL,
+      tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
   }
 }
 
