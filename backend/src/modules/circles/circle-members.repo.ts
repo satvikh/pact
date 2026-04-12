@@ -31,6 +31,26 @@ export const createCircleMembers = async (
   return (data ?? []) as DbCircleMember[];
 };
 
+export const createCircleMember = async (
+  member: CreateCircleMemberInput,
+): Promise<DbCircleMember> => {
+  const { data, error } = await supabase
+    .from("circle_members")
+    .insert({
+      circle_id: member.circleId,
+      user_id: member.userId,
+      role: member.role,
+    })
+    .select(circleMemberColumns)
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbCircleMember;
+};
+
 export const findCircleMembersByCircleId = async (
   circleId: string,
 ): Promise<DbCircleMember[]> => {
@@ -45,6 +65,24 @@ export const findCircleMembersByCircleId = async (
   }
 
   return (data ?? []) as DbCircleMember[];
+};
+
+export const findCircleMemberByCircleIdAndUserId = async (
+  circleId: string,
+  userId: string,
+): Promise<DbCircleMember | null> => {
+  const { data, error } = await supabase
+    .from("circle_members")
+    .select(circleMemberColumns)
+    .eq("circle_id", circleId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbCircleMember | null;
 };
 
 export const findCircleMembersByCircleIds = async (
