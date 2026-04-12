@@ -184,6 +184,15 @@ export type SubmitProofInput = {
   note?: string | null;
 };
 
+export type UploadProofImageInput = {
+  dataUrl: string;
+};
+
+export type UploadProofImageResponse = {
+  imageUrl: string;
+  storagePath: string;
+};
+
 export type CastVoteInput = {
   decision: VoteDecision;
 };

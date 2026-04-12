@@ -29,6 +29,7 @@ type AppDataContextValue = {
   getCommitment: (commitmentId: string) => CommitmentDto | undefined;
   createCommitment: (form: CreateCommitmentForm) => Promise<CommitmentDto>;
   submitProof: (commitmentId: string, imageUrl: string, note: string) => Promise<CommitmentDto>;
+  uploadProofImage: (commitmentId: string, dataUrl: string) => Promise<string>;
   castVote: (commitmentId: string, decision: "approve" | "reject") => Promise<CommitmentDto>;
   resolveCommitment: (commitmentId: string) => Promise<CommitmentDto>;
   createCircle: (input: CreateCircleInput) => Promise<CircleDto>;
@@ -247,6 +248,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return updated;
   };
 
+  const uploadProofImage = async (
+    commitmentId: string,
+    dataUrl: string,
+  ): Promise<string> => {
+    const uploaded = await adapter.commitments.uploadProofImage(commitmentId, {
+      dataUrl,
+    });
+    return uploaded.imageUrl;
+  };
+
   const castVote = async (
     commitmentId: string,
     decision: "approve" | "reject",
@@ -323,6 +334,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         createCircleInvite,
         acceptInvite,
         submitProof,
+        uploadProofImage,
         castVote,
         resolveCommitment,
         updateCommitmentDetails,

@@ -8,6 +8,7 @@ import {
   listCommitments,
   resolveCommitment,
   submitProof,
+  uploadProofImage,
 } from "./commitment.service.js";
 import {
   castVoteBodySchema,
@@ -15,6 +16,7 @@ import {
   createCommitmentBodySchema,
   listCommitmentsQuerySchema,
   submitProofBodySchema,
+  uploadProofImageBodySchema,
   type CastVoteBody,
   type CommitmentIdParams,
   type CreateCommitmentBody,
@@ -22,6 +24,8 @@ import {
   type ListCommitmentsQuery,
   type ListCommitmentsResponse,
   type SubmitProofBody,
+  type UploadProofImageBody,
+  type UploadProofImageResponse,
 } from "./commitment.types.js";
 
 const validationError = (error: unknown) =>
@@ -79,6 +83,34 @@ export const registerCommitmentRoutes = async (app: FastifyInstance) => {
     }
 
     return reply.send(await getCommitment(parsedParams.data.id, request.currentUser!.id));
+    },
+  );
+
+  app.post<{
+    Params: CommitmentIdParams;
+    Body: UploadProofImageBody;
+    Reply: UploadProofImageResponse | ErrorResponse;
+  }>(
+    "/commitments/:id/proof-image",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const parsedParams = commitmentIdParamsSchema.safeParse(request.params);
+      const parsedBody = uploadProofImageBodySchema.safeParse(request.body);
+      if (!parsedParams.success || !parsedBody.success) {
+        const { statusCode, body } = validationError({
+          params: parsedParams.success ? undefined : parsedParams.error.flatten(),
+          body: parsedBody.success ? undefined : parsedBody.error.flatten(),
+        });
+        return reply.status(statusCode).send(body);
+      }
+
+      const response = await uploadProofImage(
+        parsedParams.data.id,
+        parsedBody.data,
+        request.currentUser!.id,
+      );
+
+      return reply.status(201).send(response);
     },
   );
 

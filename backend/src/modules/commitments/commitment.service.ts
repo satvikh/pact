@@ -7,6 +7,7 @@ import type { DbUser } from "../users/users.types.js";
 import { findWalletByUserId, findWalletsByUserIds } from "../wallets/wallets.repo.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
 import { computeResolution, buildCommitmentTimeline } from "./resolution.service.js";
+import { uploadProofDataImage } from "./proof-storage.service.js";
 import {
   createCommitmentRecord,
   createCommitmentValidators,
@@ -44,6 +45,8 @@ import type {
   ListCommitmentsResponse,
   ProofSubmissionDto,
   SubmitProofBody,
+  UploadProofImageBody,
+  UploadProofImageResponse,
   UserSummaryDto,
   VoteDto,
 } from "./commitment.types.js";
@@ -351,6 +354,26 @@ export const submitProof = async (
   const updated = await updateCommitmentRecord(commitmentId, { status: "awaiting_votes" });
 
   return getCommitment(updated.id, currentUserId);
+};
+
+export const uploadProofImage = async (
+  commitmentId: string,
+  input: UploadProofImageBody,
+  currentUserId: string,
+): Promise<UploadProofImageResponse> => {
+  const commitment = await findCommitmentById(commitmentId);
+  if (!commitment) {
+    throw notFound("Commitment not found", { commitmentId });
+  }
+
+  assertCommitmentCreator(commitment, currentUserId);
+  const [existingProof] = await findProofByCommitmentIds([commitmentId]);
+  assertCanSubmitProof(commitment, existingProof ?? null);
+
+  return uploadProofDataImage({
+    commitmentId,
+    dataUrl: input.dataUrl,
+  });
 };
 
 const applyResolution = async (

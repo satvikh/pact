@@ -42,13 +42,12 @@ export const commitmentIdParamsSchema = z.object({
 });
 
 export const submitProofBodySchema = z.object({
-  imageUrl: z.string().trim().refine(
-    (value) =>
-      /^https?:\/\//i.test(value) ||
-      /^data:image\//i.test(value),
-    "Proof must be an http or data image URL",
-  ),
+  imageUrl: z.string().trim().url(),
   note: z.string().trim().max(1000).nullable().optional(),
+});
+
+export const uploadProofImageBodySchema = z.object({
+  dataUrl: z.string().trim().min(1),
 });
 
 export const castVoteBodySchema = z.object({
@@ -70,7 +69,13 @@ export type CreateCommitmentInput = Omit<CreateCommitmentBody, "validatorIds"> &
 export type ListCommitmentsQuery = z.infer<typeof listCommitmentsQuerySchema>;
 export type CommitmentIdParams = z.infer<typeof commitmentIdParamsSchema>;
 export type SubmitProofBody = z.infer<typeof submitProofBodySchema>;
+export type UploadProofImageBody = z.infer<typeof uploadProofImageBodySchema>;
 export type CastVoteBody = z.infer<typeof castVoteBodySchema>;
+
+export type UploadProofImageResponse = {
+  imageUrl: string;
+  storagePath: string;
+};
 
 export type DbCommitment = {
   id: string;

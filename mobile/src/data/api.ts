@@ -10,6 +10,8 @@ import type {
   CurrentUserContext,
   InvitePreviewDto,
   SubmitProofInput,
+  UploadProofImageInput,
+  UploadProofImageResponse,
   UserDto,
   WalletDto,
 } from "./contracts";
@@ -149,6 +151,19 @@ export const createApiAdapter = (
           },
         );
         return response.commitment;
+      },
+      async uploadProofImage(
+        commitmentId: string,
+        input: UploadProofImageInput,
+      ): Promise<UploadProofImageResponse> {
+        return fetchJson<UploadProofImageResponse>(
+          getAccessToken,
+          `/commitments/${commitmentId}/proof-image`,
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+          },
+        );
       },
       async submitProof(
         commitmentId: string,
