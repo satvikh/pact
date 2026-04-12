@@ -98,31 +98,21 @@ export default function HomeScreen() {
     >
       {/* ── Hero Header ── */}
       <FadeUp delay={0}>
-        {/* Name + date row */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "flex-end",
-            justifyContent: "space-between",
-            marginBottom: 18,
-          }}
+        {/* Date — sits above the name, small and muted */}
+        <Text
+          style={[
+            TYPO.label,
+            { color: OB.textMuted, letterSpacing: 2, marginBottom: 6 },
+          ]}
         >
-          <Text
-            style={[TYPO.h1, { fontSize: 46, letterSpacing: -2.5 }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {currentUser?.name.split(" ")[0] ?? "Resolve"}
-          </Text>
-          <Text
-            style={[
-              TYPO.label,
-              { color: OB.textMuted, marginBottom: 7, letterSpacing: 2 },
-            ]}
-          >
-            {dateStr}
-          </Text>
-        </View>
+          {dateStr}
+        </Text>
+        {/* Full-width name — no truncation */}
+        <Text
+          style={[TYPO.h1, { fontSize: 46, letterSpacing: -2.5, marginBottom: 18 }]}
+        >
+          {currentUser?.name.split(" ")[0] ?? "Resolve"}
+        </Text>
 
         {/* Thin rule */}
         <View
