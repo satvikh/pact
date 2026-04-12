@@ -19,6 +19,7 @@ import {
   formatCurrency,
   formatDeadline,
   getAvatarLetter,
+  getCircleLeaderboard,
   getCommitmentStatusPresentation,
 } from "../../src/data/selectors";
 
@@ -47,6 +48,7 @@ export default function CircleDetailScreen() {
   }
 
   const circlePacts = commitments.filter((commitment) => commitment.circleId === circle.id);
+  const leaderboard = getCircleLeaderboard(circle, commitments, people);
   const members = circle.members.map((member) => {
     const person = people.find((candidate) => candidate.id === member.userId);
     return {
@@ -154,6 +156,76 @@ export default function CircleDetailScreen() {
             </View>
           ))}
         </View>
+      </FadeUp>
+
+      <FadeUp delay={220}>
+        <SectionLabel label="LEADERBOARD" />
+        {leaderboard.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            {leaderboard.map((entry, index) => (
+              <View
+                key={entry.userId}
+                style={{
+                  backgroundColor: OB.surfaceLift,
+                  borderWidth: 1,
+                  borderColor: index === 0 ? OB.accent : OB.borderBright,
+                  borderRadius: 12,
+                  padding: 18,
+                  gap: 14,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 16,
+                  }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 15,
+                        backgroundColor: index === 0 ? OB.accentDim : OB.surface,
+                        borderWidth: 1,
+                        borderColor: index === 0 ? OB.accent : OB.borderBright,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Text style={[TYPO.label, { color: index === 0 ? OB.accent : OB.textMuted }]}>
+                        #{index + 1}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={TYPO.h3}>{entry.name}</Text>
+                      <Text style={TYPO.small}>{entry.role.toUpperCase()}</Text>
+                    </View>
+                  </View>
+                  <Text style={[TYPO.dataMd, { color: index === 0 ? OB.accent : OB.textPrimary }]}>
+                    {entry.score}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <MetricBox value={String(entry.wins)} label="WINS" valueColor={OB.accent} />
+                  <MetricBox value={String(entry.validations)} label="VALIDATED" />
+                </View>
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <MetricBox value={String(entry.active)} label="ACTIVE" />
+                  <MetricBox value={formatCurrency(entry.totalStaked)} label="STAKED" />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <NoticeCard
+            title="No circle activity yet"
+            body="The leaderboard wakes up once this circle has a few live pacts."
+          />
+        )}
+        <RuleBox text="Fun novelty ranking: wins and completed validations boost your score, while losses drag it down." />
       </FadeUp>
 
       <FadeUp delay={260}>
