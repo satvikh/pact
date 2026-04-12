@@ -3,7 +3,20 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
   body {
+    margin: 0;
     background-color: #000000;
+    overflow: hidden;
+  }
+
+  #root {
+    display: flex;
+    min-height: 100%;
   }
 }

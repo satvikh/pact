@@ -1,5 +1,5 @@
 import { OB } from "../theme/obsidian";
-import type { CircleDto, CommitmentDto, UserDto } from "./contracts";
+import type { CircleDto, CommitmentDto, CommitmentStatus, UserDto } from "./contracts";
 
 export const formatCurrency = (amount: number): string => `$${amount.toFixed(2)}`;
 
@@ -40,14 +40,49 @@ export const formatDeadline = (deadline: string): string => {
   return `${hours}h left`;
 };
 
-export const getCommitmentStatusPresentation = (status: CommitmentDto["status"]) => {
+export const formatProofTypeLabel = (proofType: string): string =>
+  proofType
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+
+/** Mirrors backend `computeResolution` so UI matches outcomes even if DB status lags. */
+export const getEffectiveCommitmentStatus = (commitment: CommitmentDto): CommitmentStatus => {
+  if (commitment.status !== "awaiting_votes") {
+    return commitment.status;
+  }
+
+  const { votes, validators } = commitment;
+  const validatorCount = validators.length;
+  const approvals = votes.filter((vote) => vote.decision === "approve").length;
+  const rejects = votes.filter((vote) => vote.decision === "reject").length;
+  const threshold = Math.floor(validatorCount / 2) + 1;
+
+  if (approvals >= threshold) {
+    return "won";
+  }
+
+  if (rejects >= threshold) {
+    return "lost";
+  }
+
+  if (votes.length >= validatorCount) {
+    return approvals > rejects ? "won" : "lost";
+  }
+
+  return commitment.status;
+};
+
+export const getCommitmentStatusPresentation = (commitment: CommitmentDto) => {
+  const status = getEffectiveCommitmentStatus(commitment);
   switch (status) {
     case "awaiting_proof":
       return { label: "Proof Due", variant: "amber" as const, accentColor: OB.warning };
     case "awaiting_votes":
       return { label: "Voting Open", variant: "amber" as const, accentColor: OB.warning };
     case "won":
-      return { label: "Won", variant: "green" as const, accentColor: OB.accent };
+      return { label: "Complete", variant: "green" as const, accentColor: OB.accent };
     case "lost":
       return { label: "Lost", variant: "red" as const, accentColor: OB.danger };
     case "cancelled":
@@ -75,7 +110,7 @@ export const requiresAction = (commitment: CommitmentDto, userId: string): boole
   }
 
   return (
-    commitment.status === "awaiting_votes" &&
+    getEffectiveCommitmentStatus(commitment) === "awaiting_votes" &&
     isValidatorForCommitment(commitment, userId) &&
     !hasUserVoted(commitment, userId)
   );
@@ -87,10 +122,10 @@ export const groupCommitmentsForDashboard = (
 ) => ({
   actionRequired: commitments.filter((commitment) => requiresAction(commitment, userId)),
   active: commitments.filter((commitment) =>
-    ["active", "awaiting_proof", "awaiting_votes"].includes(commitment.status),
+    ["active", "awaiting_proof", "awaiting_votes"].includes(getEffectiveCommitmentStatus(commitment)),
   ),
   resolved: commitments.filter((commitment) =>
-    ["won", "lost", "cancelled"].includes(commitment.status),
+    ["won", "lost", "cancelled"].includes(getEffectiveCommitmentStatus(commitment)),
   ),
 });
 
@@ -109,7 +144,7 @@ export const canSubmitProof = (commitment: CommitmentDto, userId: string): boole
   commitment.creatorId === userId && commitment.status === "awaiting_proof" && !commitment.proof;
 
 export const canVoteOnCommitment = (commitment: CommitmentDto, userId: string): boolean =>
-  commitment.status === "awaiting_votes" &&
+  getEffectiveCommitmentStatus(commitment) === "awaiting_votes" &&
   isValidatorForCommitment(commitment, userId) &&
   !hasUserVoted(commitment, userId);
 
@@ -127,11 +162,11 @@ export const getProfileStats = (commitments: CommitmentDto[], userId: string) =>
     commitment.validators.some((validator) => validator.validatorId === userId),
   );
   const resolved = created.filter((commitment) =>
-    ["won", "lost", "cancelled"].includes(commitment.status),
+    ["won", "lost", "cancelled"].includes(getEffectiveCommitmentStatus(commitment)),
   );
-  const wins = created.filter((commitment) => commitment.status === "won").length;
+  const wins = created.filter((commitment) => getEffectiveCommitmentStatus(commitment) === "won").length;
   const active = created.filter((commitment) =>
-    ["active", "awaiting_proof", "awaiting_votes"].includes(commitment.status),
+    ["active", "awaiting_proof", "awaiting_votes"].includes(getEffectiveCommitmentStatus(commitment)),
   ).length;
   const totalStaked = created.reduce((sum, commitment) => sum + commitment.stakeAmount, 0);
 
@@ -237,7 +272,7 @@ export const getNotifications = (
         body: event.label,
         emphasis:
           event.type === "resolved"
-            ? commitment.status === "lost"
+            ? getEffectiveCommitmentStatus(commitment) === "lost"
               ? "danger"
               : "accent"
             : event.type === "proof_submitted"
@@ -300,10 +335,10 @@ export const getCircleLeaderboard = (
       const validating = circleCommitments.filter((commitment) =>
         commitment.validators.some((validator) => validator.validatorId === member.userId),
       );
-      const wins = created.filter((commitment) => commitment.status === "won").length;
-      const losses = created.filter((commitment) => commitment.status === "lost").length;
+      const wins = created.filter((commitment) => getEffectiveCommitmentStatus(commitment) === "won").length;
+      const losses = created.filter((commitment) => getEffectiveCommitmentStatus(commitment) === "lost").length;
       const active = created.filter((commitment) =>
-        ["active", "awaiting_proof", "awaiting_votes"].includes(commitment.status),
+        ["active", "awaiting_proof", "awaiting_votes"].includes(getEffectiveCommitmentStatus(commitment)),
       ).length;
       const validations = validating.filter((commitment) =>
         commitment.votes.some((vote) => vote.validatorId === member.userId),

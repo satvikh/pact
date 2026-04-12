@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Image, View, Text, ScrollView } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OB, TYPO } from "../../../src/theme/obsidian";
 import {
   BackRow,
@@ -31,6 +32,7 @@ const normalizeImageMimeType = (mimeType?: string | null) => {
 };
 
 export default function ProofScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { currentUser, getCommitment, submitProof, uploadProofImage } = useAppData();
@@ -54,7 +56,11 @@ export default function ProofScreen() {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: OB.bg }}
-        contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+        contentContainerStyle={{
+          paddingHorizontal: 24,
+          paddingTop: 60,
+          paddingBottom: insets.bottom + 32,
+        }}
       >
         <BackRow label="BACK" onBack={goBackToPact} />
         <NoticeCard title="Commitment unavailable" body="This proof flow is only available for loaded commitments." />
@@ -63,6 +69,11 @@ export default function ProofScreen() {
   }
 
   const allowed = canSubmitProof(commitment, currentUser.id);
+  const validatorCount = commitment.validators.length;
+  const validatorNotice =
+    validatorCount === 1
+      ? "Submitting this will move the commitment into voting and notify 1 validator."
+      : `Submitting this will move the commitment into voting and notify ${validatorCount} validators.`;
 
   const handlePickImage = async () => {
     setError(null);
@@ -124,17 +135,27 @@ export default function ProofScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: OB.bg }}
+      contentContainerStyle={{
+        paddingHorizontal: 24,
+        paddingTop: 60,
+        paddingBottom: insets.bottom + 40,
+        flexGrow: 1,
+      }}
+      contentInsetAdjustmentBehavior="automatic"
+      showsVerticalScrollIndicator={false}
+    >
       <FadeUp delay={0}>
         <BackRow label="BACK" onBack={goBackToPact} />
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Submit Proof</Text>
-        <Text style={[TYPO.body, { marginBottom: 40 }]}>{commitment.title} · {formatCurrency(commitment.stakeAmount)} at stake</Text>
+        <Text style={[TYPO.body, { marginBottom: 32 }]}>{commitment.title} · {formatCurrency(commitment.stakeAmount)} at stake</Text>
       </FadeUp>
 
       <FadeUp delay={100}>
         <FieldLabel text="PHOTO EVIDENCE" />
         <CTA label="CHOOSE PHOTO" variant="secondary" onPress={handlePickImage} disabled={!allowed || isSubmitting} />
-        <Text style={[TYPO.small, { textAlign: "center", marginTop: 14, marginBottom: 14 }]}>
+        <Text style={[TYPO.small, { textAlign: "center", marginTop: 16, marginBottom: 12 }]}>
           OR PASTE AN UPLOADED IMAGE URL
         </Text>
         <InputField
@@ -164,6 +185,7 @@ export default function ProofScreen() {
         ) : null}
       </FadeUp>
 
+      <View style={{ marginTop: 36 }}>
       <FadeUp delay={200}>
         <FieldLabel text="FIELD NOTES (OPTIONAL)" />
         <InputField
@@ -173,26 +195,32 @@ export default function ProofScreen() {
           multiline
         />
       </FadeUp>
+      </View>
 
+      <View style={{ marginTop: 36 }}>
       <FadeUp delay={300}>
         <RuleBox
-          text={
-            allowed
-              ? `Submitting this will move the commitment into voting and notify ${commitment.validators.length} validators.`
-              : "Proof can only be submitted while the commitment is awaiting proof."
-          }
+          text={allowed ? validatorNotice : "Proof can only be submitted while the commitment is awaiting proof."}
           icon="//"
         />
         {error ? (
-          <View style={{ marginTop: 16 }}>
+          <View style={{ marginTop: 20 }}>
             <NoticeCard title="Could not submit proof" body={error} />
           </View>
         ) : null}
-        <View style={{ marginTop: 40 }}>
-          <CTA label="SUBMIT FOR REVIEW" onPress={handleSubmit} disabled={!allowed || isSubmitting} />
-          <Text style={[TYPO.small, { textAlign: "center", marginTop: 20 }]}>VALIDATORS WILL BE NOTIFIED IMMEDIATELY</Text>
+        <View style={{ marginTop: 28 }}>
+          <CTA
+            label={isSubmitting ? "SUBMITTING…" : "SUBMIT FOR REVIEW"}
+            onPress={handleSubmit}
+            disabled={!allowed}
+            busy={isSubmitting}
+          />
+          <Text style={[TYPO.small, { textAlign: "center", marginTop: 16, marginBottom: 8 }]}>
+            VALIDATORS WILL BE NOTIFIED IMMEDIATELY
+          </Text>
         </View>
       </FadeUp>
+      </View>
     </ScrollView>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from "react";
-import { View, Text, Pressable, Animated, Easing, TextInput } from "react-native";
+import { View, Text, Pressable, Animated, Easing, TextInput, ActivityIndicator } from "react-native";
 import { OB, TYPO, FONT_DISPLAY, FONT_MONO } from "../../theme/obsidian";
 
 export function FadeUp({
@@ -342,21 +342,29 @@ export function CTA({
   onPress,
   variant = "primary",
   disabled = false,
+  busy = false,
+  density = "default",
 }: {
   label: string;
   onPress?: () => void;
   variant?: "primary" | "secondary" | "danger";
   disabled?: boolean;
+  /** In-flight state: keeps primary styling while blocking presses. */
+  busy?: boolean;
+  density?: "default" | "compact";
 }) {
   const isPrimary = variant === "primary";
   const isDanger = variant === "danger";
+  const inactive = disabled && !busy;
+  const blockPress = disabled || busy;
+  const compact = density === "compact";
 
   return (
-    <BouncyPressable onPress={onPress} disabled={disabled}>
+    <BouncyPressable onPress={onPress} disabled={blockPress}>
       <View
         style={{
           backgroundColor: isPrimary
-            ? disabled
+            ? inactive
               ? OB.borderBright
               : OB.accent
             : isDanger
@@ -364,28 +372,37 @@ export function CTA({
             : OB.surfaceLift,
           borderWidth: isPrimary ? 0 : 1,
           borderColor: isDanger ? OB.danger : OB.borderBright,
-          borderRadius: 12,
-          paddingVertical: 20,
+          borderRadius: compact ? 10 : 12,
+          paddingVertical: compact ? 14 : 20,
+          flexDirection: "row",
           alignItems: "center",
-          shadowColor: isPrimary && !disabled ? OB.accent : "transparent",
-          shadowOpacity: 0.45,
-          shadowRadius: 24,
-          shadowOffset: { width: 0, height: 8 },
+          justifyContent: "center",
+          gap: 10,
+          shadowColor: isPrimary && !inactive ? OB.accent : "transparent",
+          shadowOpacity: compact ? 0.35 : 0.45,
+          shadowRadius: compact ? 14 : 24,
+          shadowOffset: { width: 0, height: compact ? 5 : 8 },
         }}
       >
+        {busy ? (
+          <ActivityIndicator
+            color={isPrimary ? "#000000" : OB.textPrimary}
+            size="small"
+          />
+        ) : null}
         <Text
           style={{
             fontFamily: FONT_DISPLAY,
-            fontSize: 14,
+            fontSize: compact ? 13 : 14,
             fontWeight: "700",
             color: isPrimary
-              ? disabled
+              ? inactive
                 ? OB.textMuted
                 : "#000000"
               : isDanger
               ? OB.danger
               : OB.textPrimary,
-            letterSpacing: 0.8,
+            letterSpacing: compact ? 0.65 : 0.8,
           }}
         >
           {label}
@@ -478,25 +495,31 @@ export function MetricBox({
     <View
       style={{
         flex: 1,
+        minWidth: 0,
         backgroundColor: OB.surfaceLift,
         borderWidth: 1,
         borderColor: OB.border,
-        borderTopWidth: valueColor ? 2 : 1,
-        borderTopColor: valueColor ?? OB.border,
+        borderTopWidth: 2,
+        borderTopColor: valueColor ?? OB.borderBright,
         borderRadius: 10,
-        padding: 20,
+        paddingVertical: 16,
+        paddingHorizontal: 14,
       }}
     >
       <Text
         style={{
           fontFamily: FONT_MONO,
-          fontSize: 30,
+          fontSize: 26,
           fontWeight: "700",
           color: valueColor || OB.textPrimary,
           marginBottom: 8,
-          letterSpacing: -1,
+          letterSpacing: -0.6,
+          lineHeight: 30,
           fontVariant: ["tabular-nums"],
         }}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
       >
         {value}
       </Text>

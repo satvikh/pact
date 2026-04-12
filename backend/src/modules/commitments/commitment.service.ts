@@ -377,22 +377,17 @@ export const uploadProofImage = async (
   });
 };
 
-const applyResolution = async (
+/** Best-effort on-chain / demo escrow; must not block lifecycle status updates. */
+const settleEscrowForOutcome = async (
   commitment: DbCommitment,
-  votes: DbVote[],
-  validatorCount: number,
-): Promise<DbCommitment> => {
-  if (commitment.status === "won" || commitment.status === "lost") {
-    return commitment;
+  outcome: "won" | "lost",
+): Promise<void> => {
+  if (!commitment.escrow_reference) {
+    return;
   }
 
-  const result = computeResolution(votes, validatorCount);
-  if (!result.resolved || !result.status) {
-    return commitment;
-  }
-
-  if (commitment.escrow_reference) {
-    if (result.status === "won") {
+  try {
+    if (outcome === "won") {
       await chainService.releaseStake({
         commitmentId: commitment.id,
         escrowReference: commitment.escrow_reference,
@@ -403,9 +398,33 @@ const applyResolution = async (
         escrowReference: commitment.escrow_reference,
       });
     }
+  } catch (error) {
+    console.error("[commitments] escrow settlement failed", {
+      commitmentId: commitment.id,
+      outcome,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+
+const applyResolution = async (
+  commitment: DbCommitment,
+  votes: DbVote[],
+  validatorCount: number,
+): Promise<DbCommitment> => {
+  if (commitment.status === "won" || commitment.status === "lost") {
+    await settleEscrowForOutcome(commitment, commitment.status);
+    return commitment;
   }
 
-  return updateCommitmentRecord(commitment.id, { status: result.status });
+  const result = computeResolution(votes, validatorCount);
+  if (!result.resolved || !result.status) {
+    return commitment;
+  }
+
+  const updated = await updateCommitmentRecord(commitment.id, { status: result.status });
+  await settleEscrowForOutcome(updated, result.status);
+  return updated;
 };
 
 export const castVote = async (

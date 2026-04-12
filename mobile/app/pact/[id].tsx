@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Image, View, Text, ScrollView } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OB, TYPO } from "../../src/theme/obsidian";
 import {
   BackRow,
@@ -23,12 +24,15 @@ import {
   countRejections,
   formatCurrency,
   formatDeadline,
+  formatProofTypeLabel,
   getCommitmentStatusPresentation,
+  getEffectiveCommitmentStatus,
   getUserName,
   getValidatorStatus,
 } from "../../src/data/selectors";
 
 export default function DetailScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { currentUser, getCommitment, updateCommitmentDetails } = useAppData();
@@ -47,7 +51,11 @@ export default function DetailScreen() {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: OB.bg }}
-        contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+        contentContainerStyle={{
+          paddingHorizontal: 24,
+          paddingTop: 60,
+          paddingBottom: insets.bottom + 32,
+        }}
       >
         <BackRow label="PACTS" onBack={goBackToPacts} />
         <NoticeCard title="Commitment not found" body="This Pact could not be loaded from the current data source." />
@@ -55,7 +63,8 @@ export default function DetailScreen() {
     );
   }
 
-  const status = getCommitmentStatusPresentation(commitment.status);
+  const lifecycleStatus = getEffectiveCommitmentStatus(commitment);
+  const status = getCommitmentStatusPresentation(commitment);
   const approvals = countApprovals(commitment);
   const rejections = countRejections(commitment);
   const viewerId = currentUser?.id ?? "";
@@ -105,7 +114,15 @@ export default function DetailScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: OB.bg }}
+      contentContainerStyle={{
+        paddingHorizontal: 24,
+        paddingTop: 60,
+        paddingBottom: insets.bottom + 36,
+      }}
+      showsVerticalScrollIndicator={false}
+    >
       <FadeUp delay={0}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
           <BackRow label="PACTS" onBack={goBackToPacts} />
@@ -160,45 +177,59 @@ export default function DetailScreen() {
       ) : null}
 
       <FadeUp delay={100}>
-        <View style={{ gap: 16, marginBottom: 32 }}>
-          <View style={{ flexDirection: "row", gap: 16 }}>
+        <View style={{ gap: 12, marginBottom: 16 }}>
+          <View style={{ flexDirection: "row", gap: 12 }}>
             <MetricBox value={formatDeadline(commitment.deadline)} label="DEADLINE" valueColor={status.accentColor} />
-            <MetricBox value={commitment.proofType} label="PROOF TYPE" />
+            <MetricBox value={formatProofTypeLabel(commitment.proofType)} label="PROOF TYPE" />
           </View>
-          <View style={{ flexDirection: "row", gap: 16 }}>
+          <View style={{ flexDirection: "row", gap: 12 }}>
             <MetricBox value={String(commitment.validators.length)} label="VALIDATORS" />
             <MetricBox value={`${approvals} / ${commitment.validators.length}`} label="APPROVED" valueColor={OB.accent} />
           </View>
         </View>
-        <RuleBox text={`${Math.floor(commitment.validators.length / 2) + 1} of ${commitment.validators.length} validators must approve. Rejections: ${rejections}.`} />
+        <RuleBox
+          text={`${Math.floor(commitment.validators.length / 2) + 1} of ${commitment.validators.length} validators must approve. Rejections: ${rejections}.`}
+        />
       </FadeUp>
 
       <FadeUp delay={200}>
-        <View style={{ marginTop: 32, marginBottom: 40 }}>
-          <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 16 }]}>VALIDATION STATUS</Text>
-          {commitment.validators.map((validator) => (
-            <ValidatorItem
-              key={validator.id}
-              name={getUserName(validator.user)}
-              letter={getUserName(validator.user).charAt(0).toUpperCase()}
-              status={getValidatorStatus(commitment, validator.validatorId)}
-            />
-          ))}
+        <View style={{ marginTop: 28, marginBottom: 8 }}>
+          <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 10 }]}>VALIDATION STATUS</Text>
+          <View
+            style={{
+              backgroundColor: OB.surfaceLift,
+              borderWidth: 1,
+              borderColor: OB.border,
+              borderRadius: 10,
+              paddingHorizontal: 12,
+              overflow: "hidden",
+            }}
+          >
+            {commitment.validators.map((validator, index) => (
+              <ValidatorItem
+                key={validator.id}
+                name={getUserName(validator.user)}
+                letter={getUserName(validator.user).charAt(0).toUpperCase()}
+                status={getValidatorStatus(commitment, validator.validatorId)}
+                isLast={index === commitment.validators.length - 1}
+              />
+            ))}
+          </View>
         </View>
       </FadeUp>
 
       <FadeUp delay={300}>
         {commitment.proof ? (
-          <View style={{ marginBottom: 24 }}>
+          <View style={{ marginBottom: 20 }}>
             <Image
               source={{ uri: commitment.proof.imageUrl }}
               style={{
                 width: "100%",
-                height: 240,
-                borderRadius: 8,
+                height: 220,
+                borderRadius: 10,
                 borderWidth: 1,
                 borderColor: OB.borderBright,
-                marginBottom: 14,
+                marginBottom: 12,
                 backgroundColor: OB.surface,
               }}
               resizeMode="cover"
@@ -209,41 +240,44 @@ export default function DetailScreen() {
             />
           </View>
         ) : null}
-        {commitment.status === "won" || commitment.status === "lost" ? (
-          <View style={{ marginBottom: 24 }}>
+        {lifecycleStatus === "won" || lifecycleStatus === "lost" ? (
+          <View style={{ marginBottom: 20 }}>
             <NoticeCard
-              title={commitment.status === "won" ? "Commitment won" : "Commitment lost"}
+              title={lifecycleStatus === "won" ? "Commitment complete" : "Commitment lost"}
               body={
-                commitment.status === "won"
+                lifecycleStatus === "won"
                   ? `Escrow status: ${commitment.escrow.status}. Funds are marked as released.`
                   : `Escrow status: ${commitment.escrow.status}. Stake is marked as forfeited.`
               }
             />
           </View>
         ) : null}
-        {allowSubmitProof ? (
-          <CTA label="SUBMIT PROOF" onPress={() => router.push(`/pact/${id}/submit`)} />
-        ) : null}
-        {allowVote ? (
-          <View style={{ marginTop: allowSubmitProof ? 16 : 0 }}>
-            <CTA label="REVIEW PROOF" variant="secondary" onPress={() => router.push(`/pact/${id}/vote`)} />
-          </View>
-        ) : null}
-        <View style={{ marginTop: 32, gap: 12 }}>
-          <Text style={[TYPO.label, { color: OB.textSecondary }]}>TIMELINE</Text>
+        <View style={{ gap: 12, marginTop: 8 }}>
+          {allowSubmitProof ? (
+            <CTA label="SUBMIT PROOF" density="compact" onPress={() => router.push(`/pact/${id}/submit`)} />
+          ) : null}
+          {allowVote ? (
+            <CTA label="REVIEW PROOF" variant="secondary" density="compact" onPress={() => router.push(`/pact/${id}/vote`)} />
+          ) : null}
+        </View>
+        <View style={{ marginTop: 28, gap: 10 }}>
+          <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 2 }]}>TIMELINE</Text>
           {commitment.timeline.map((event) => (
             <View
               key={`${event.type}-${event.at}`}
               style={{
-                backgroundColor: OB.surface,
+                backgroundColor: OB.surfaceLift,
                 borderWidth: 1,
                 borderColor: OB.border,
-                borderRadius: 8,
-                padding: 16,
+                borderRadius: 10,
+                paddingVertical: 14,
+                paddingHorizontal: 16,
               }}
             >
-              <Text style={[TYPO.h3, { marginBottom: 6 }]}>{event.label}</Text>
-              <Text style={TYPO.small}>{new Date(event.at).toLocaleString()}</Text>
+              <Text style={[TYPO.h3, { marginBottom: 4 }]}>{event.label}</Text>
+              <Text style={[TYPO.small, { color: OB.textSecondary, letterSpacing: 0.3 }]}>
+                {new Date(event.at).toLocaleString()}
+              </Text>
             </View>
           ))}
         </View>

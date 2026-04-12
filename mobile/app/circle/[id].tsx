@@ -21,6 +21,7 @@ import {
   getAvatarLetter,
   getCircleLeaderboard,
   getCommitmentStatusPresentation,
+  getEffectiveCommitmentStatus,
 } from "../../src/data/selectors";
 
 export default function CircleDetailScreen() {
@@ -232,12 +233,13 @@ export default function CircleDetailScreen() {
         <SectionLabel label="CIRCLE PACTS" />
         {circlePacts.length > 0 ? (
           circlePacts.map((commitment) => {
-            const status = getCommitmentStatusPresentation(commitment.status);
+            const effective = getEffectiveCommitmentStatus(commitment);
+            const status = getCommitmentStatusPresentation(commitment);
             const approvals = countApprovals(commitment);
             const progress =
-              commitment.status === "awaiting_proof"
+              effective === "awaiting_proof"
                 ? 35
-                : commitment.status === "awaiting_votes"
+                : effective === "awaiting_votes"
                   ? Math.round((approvals / Math.max(commitment.validators.length, 1)) * 100)
                   : undefined;
 

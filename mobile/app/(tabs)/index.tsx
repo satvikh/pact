@@ -18,6 +18,7 @@ import {
   formatWalletAddress,
   getAvatarLetter,
   getCommitmentStatusPresentation,
+  getEffectiveCommitmentStatus,
   groupCommitmentsForDashboard,
 } from "../../src/data/selectors";
 
@@ -57,12 +58,13 @@ export default function HomeScreen() {
     .toUpperCase();
 
   const renderCommitmentCard = (commitment: (typeof commitments)[number]) => {
-    const status = getCommitmentStatusPresentation(commitment.status);
+    const effective = getEffectiveCommitmentStatus(commitment);
+    const status = getCommitmentStatusPresentation(commitment);
     const approvals = countApprovals(commitment);
     const progress =
-      commitment.status === "awaiting_proof"
+      effective === "awaiting_proof"
         ? 35
-        : commitment.status === "awaiting_votes"
+        : effective === "awaiting_votes"
         ? Math.round(
             (approvals / Math.max(commitment.validators.length, 1)) * 100
           )
