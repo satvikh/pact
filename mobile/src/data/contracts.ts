@@ -171,3 +171,9 @@ export type CreateCommitmentForm = {
   deadlineDays: number;
   validatorIds: string[];
 };
+
+export type UpdateCommitmentDetailsInput = {
+  title: string;
+  description: string;
+  deadline: string;
+};

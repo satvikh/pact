@@ -1,4 +1,4 @@
-import { Tabs, useRouter, usePathname } from "expo-router";
+import { Tabs } from "expo-router";
 import { View, Text, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OB, TYPO } from "../../src/theme/obsidian";
@@ -41,15 +41,58 @@ function FloatingTabBar({ state, descriptors, navigation }: any) {
           <Pressable
             key={route.key} onPress={onPress}
             style={{ 
-              flex: 1, alignItems: "center", paddingVertical: 12, borderRadius: 24,
-              backgroundColor: isFocused ? OB.surfaceHover : "transparent",
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingVertical: route.name === "create" ? 0 : 12,
+              borderRadius: 24,
+              backgroundColor:
+                route.name === "create"
+                  ? "transparent"
+                  : isFocused
+                    ? OB.surfaceHover
+                    : "transparent",
             }}
           >
-            <Text style={[TYPO.label, { 
-              color: isFocused ? OB.textPrimary : OB.textMuted,
-              fontWeight: isFocused ? "700" : "500", letterSpacing: 0.5
-            }]}>{label}</Text>
-            {isFocused && <View style={{ position: "absolute", bottom: 6, width: 16, height: 2, borderRadius: 1, backgroundColor: OB.accent }} />}
+            {route.name === "create" ? (
+              <View
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 28,
+                  backgroundColor: isFocused ? OB.accent : OB.surfaceHover,
+                  borderWidth: 1,
+                  borderColor: isFocused ? OB.accent : OB.borderBright,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: -20,
+                  shadowColor: OB.accent,
+                  shadowOpacity: isFocused ? 0.4 : 0.12,
+                  shadowRadius: 16,
+                  shadowOffset: { width: 0, height: 6 },
+                }}
+              >
+                <Text
+                  style={{
+                    color: isFocused ? "#02140B" : OB.textPrimary,
+                    fontSize: 28,
+                    lineHeight: 28,
+                    fontWeight: "500",
+                    marginTop: -2,
+                  }}
+                >
+                  +
+                </Text>
+              </View>
+            ) : (
+              <>
+                <Text style={[TYPO.label, { 
+                  color: isFocused ? OB.textPrimary : OB.textMuted,
+                  fontWeight: isFocused ? "700" : "500", letterSpacing: 0.5
+                }]}>{label}</Text>
+                {isFocused ? <View style={{ position: "absolute", bottom: 6, width: 16, height: 2, borderRadius: 1, backgroundColor: OB.accent }} /> : null}
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -76,6 +119,13 @@ export default function TabLayout() {
         name="create"
         options={{
           title: "Create",
+          tabBarLabel: "Create",
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profile",
         }}
       />
     </Tabs>

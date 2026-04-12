@@ -8,6 +8,7 @@ import type {
   CommitmentDto,
   CreateCommitmentForm,
   CurrentUserContext,
+  UpdateCommitmentDetailsInput,
   UserDto,
   WalletDto,
 } from "./contracts";
@@ -27,6 +28,10 @@ type AppDataContextValue = {
   submitProof: (commitmentId: string, imageUrl: string, note: string) => Promise<CommitmentDto>;
   castVote: (commitmentId: string, decision: "approve" | "reject") => Promise<CommitmentDto>;
   resolveCommitment: (commitmentId: string) => Promise<CommitmentDto>;
+  updateCommitmentDetails: (
+    commitmentId: string,
+    input: UpdateCommitmentDetailsInput,
+  ) => Promise<CommitmentDto>;
 };
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -87,6 +92,26 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [wallet, setWallet] = useState<WalletDto | null>(null);
   const [circles, setCircles] = useState<CircleDto[]>([]);
   const [commitments, setCommitments] = useState<CommitmentDto[]>([]);
+  const [commitmentDrafts, setCommitmentDrafts] = useState<Record<string, UpdateCommitmentDetailsInput>>({});
+
+  const applyDrafts = useCallback(
+    (items: CommitmentDto[]): CommitmentDto[] =>
+      items.map((commitment) => {
+        const draft = commitmentDrafts[commitment.id];
+        if (!draft) {
+          return commitment;
+        }
+
+        return {
+          ...commitment,
+          title: draft.title,
+          description: draft.description || null,
+          deadline: draft.deadline,
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    [commitmentDrafts],
+  );
 
   const refreshWallet = useCallback(async (): Promise<void> => {
     const walletResponse = await adapter.wallet.getWallet();
@@ -105,7 +130,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         adapter.commitments.listCommitments({ scope: "all" }),
       ]);
 
-      const commitmentList = sortCommitments(commitmentsResponse);
+      const commitmentList = sortCommitments(applyDrafts(commitmentsResponse));
       setCurrentUser(session.currentUser);
       setPeople(mergePeople(session, commitmentList));
       setWallet(walletResponse);
@@ -131,6 +156,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setWallet(null);
       setCircles([]);
       setCommitments([]);
+      setCommitmentDrafts({});
       return;
     }
 
@@ -210,6 +236,47 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return updated;
   };
 
+  const updateCommitmentDetails = async (
+    commitmentId: string,
+    input: UpdateCommitmentDetailsInput,
+  ): Promise<CommitmentDto> => {
+    const normalized: UpdateCommitmentDetailsInput = {
+      title: input.title.trim(),
+      description: input.description.trim(),
+      deadline: input.deadline,
+    };
+
+    let updatedCommitment: CommitmentDto | null = null;
+    setCommitmentDrafts((current) => ({
+      ...current,
+      [commitmentId]: normalized,
+    }));
+    setCommitments((current) =>
+      sortCommitments(
+        current.map((commitment) => {
+          if (commitment.id !== commitmentId) {
+            return commitment;
+          }
+
+          updatedCommitment = {
+            ...commitment,
+            title: normalized.title,
+            description: normalized.description || null,
+            deadline: normalized.deadline,
+            updatedAt: new Date().toISOString(),
+          };
+          return updatedCommitment;
+        }),
+      ),
+    );
+
+    if (!updatedCommitment) {
+      throw new Error("Commitment not found");
+    }
+
+    return updatedCommitment;
+  };
+
   return (
     <AppDataContext.Provider
       value={{
@@ -227,6 +294,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         submitProof,
         castVote,
         resolveCommitment,
+        updateCommitmentDetails,
       }}
     >
       {children}

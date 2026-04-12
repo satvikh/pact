@@ -115,3 +115,33 @@ export const canVoteOnCommitment = (commitment: CommitmentDto, userId: string): 
 
 export const getAvailableValidators = (people: UserDto[], currentUserId: string): UserDto[] =>
   people.filter((person) => person.id !== currentUserId);
+
+export const canEditCommitment = (commitment: CommitmentDto, userId: string): boolean =>
+  commitment.creatorId === userId &&
+  !commitment.proof &&
+  ["active", "awaiting_proof"].includes(commitment.status);
+
+export const getProfileStats = (commitments: CommitmentDto[], userId: string) => {
+  const created = commitments.filter((commitment) => commitment.creatorId === userId);
+  const validating = commitments.filter((commitment) =>
+    commitment.validators.some((validator) => validator.validatorId === userId),
+  );
+  const resolved = created.filter((commitment) =>
+    ["won", "lost", "cancelled"].includes(commitment.status),
+  );
+  const wins = created.filter((commitment) => commitment.status === "won").length;
+  const active = created.filter((commitment) =>
+    ["active", "awaiting_proof", "awaiting_votes"].includes(commitment.status),
+  ).length;
+  const totalStaked = created.reduce((sum, commitment) => sum + commitment.stakeAmount, 0);
+
+  return {
+    active,
+    created: created.length,
+    resolved: resolved.length,
+    validating: validating.length,
+    wins,
+    winRate: resolved.length > 0 ? Math.round((wins / resolved.length) * 100) : 0,
+    totalStaked,
+  };
+};

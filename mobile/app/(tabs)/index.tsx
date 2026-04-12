@@ -75,9 +75,14 @@ export default function HomeScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
       <FadeUp delay={0}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 40 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-            <Text style={[TYPO.h1, { letterSpacing: 2, fontSize: 32 }]}>PACT</Text>
-            <View style={{ width: 6, height: 6, backgroundColor: OB.accent, marginBottom: -6, marginLeft: 2 }} />
+          <View style={{ gap: 8 }}>
+            <Text style={[TYPO.label, { color: OB.accent }]}>HOME DASHBOARD</Text>
+            <Text style={[TYPO.h1, { letterSpacing: -0.8, fontSize: 30 }]}>
+              {currentUser ? `Welcome back, ${currentUser.name.split(" ")[0]}` : "PACT"}
+            </Text>
+            <Text style={TYPO.body}>
+              Track your live balance, active commitments, and anything that needs a response.
+            </Text>
           </View>
           <View style={{
             flexDirection: "row", alignItems: "center", gap: 12,
@@ -102,11 +107,14 @@ export default function HomeScreen() {
           backgroundColor: OB.surfaceHover, borderWidth: 1, borderColor: OB.accentDim,
           borderRadius: 16, padding: 32, marginBottom: 40, position: "relative", overflow: "hidden"
         }}>
-          {/* Decorative mesh/glow */}
           <View style={{ position: "absolute", right: -60, top: -60, width: 160, height: 160, borderRadius: 80, backgroundColor: OB.accent, opacity: 0.04, transform: [{ scale: 2 }], filter: "blur(40px)" as any }} />
           
-          <Text style={[TYPO.label, { color: OB.accent, marginBottom: 12 }]}>TOTAL ESCROWED</Text>
+          <Text style={[TYPO.label, { color: OB.accent, marginBottom: 12 }]}>ACCOUNT OVERVIEW</Text>
           <Text style={TYPO.dataXl}>{formatCurrency(totalEscrowed)}</Text>
+          <Text style={[TYPO.body, { marginTop: 10, maxWidth: 280 }]}>
+            Capital currently locked across your active Pacts. Open any card below to submit proof,
+            review votes, or inspect resolution status.
+          </Text>
           
           <View style={{ position: "absolute", bottom: 32, right: 32, alignItems: "flex-end" }}>
             <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>LIVE WALLET</Text>
@@ -144,7 +152,7 @@ export default function HomeScreen() {
 
       {!isLoading && !error ? (
         <FadeUp delay={200}>
-        <SectionLabel label="ACTIVE PACTS" />
+        <SectionLabel label="ONGOING PACTS" />
           {activeCards.length > 0 ? (
             activeCards.map(renderCommitmentCard)
           ) : (
