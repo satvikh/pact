@@ -10,11 +10,10 @@ export type CurrentUserResponse = {
   };
   wallet: {
     publicKey: string;
-    demoTokenBalance: number;
-    tokenSymbol: string;
-    tokenMintAddress: string;
+    solBalance: number | null;
+    solUsdPrice: number;
+    solUsdValue: number | null;
     environment: string;
-    escrowMode: string;
   };
 };
 
