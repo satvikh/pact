@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "test": "powershell -Command \"$env:SUPABASE_URL='http://localhost:54321'; $env:SUPABASE_SECRET_KEY='test-secret'; npx tsx --test test/*.test.ts\"",
     "dashboard:dev": "tsx scripts/generateDevDashboard.ts",
+    "distribute:sol": "tsx scripts/distributeDevnetSol.ts",
     "seed:wallets": "tsx scripts/seedDemoWallets.ts",
     "test:supabase": "tsx scripts/testSupabase.ts",
     "supabase:start": "supabase start",

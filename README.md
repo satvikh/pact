@@ -188,6 +188,16 @@ The script creates a local devnet mint authority keypair if needed, creates a si
 
 If the public devnet faucet rate-limits the script, fund the printed mint authority address at `https://faucet.solana.com`, then rerun the command.
 
+To make commitment stake locking use real SPL token movement, switch the backend to SPL mode after the seed script has created a real mint:
+
+```bash
+ESCROW_MODE=spl_token
+SOLANA_DEMO_TOKEN_MINT=<real-devnet-mint-from-seed-script>
+SOLANA_SERVER_KEYPAIR_PATH=.devnet-server-keypair.json
+```
+
+In `spl_token` mode, Pact uses the server keypair as the devnet mint authority and vault owner. Locking a stake transfers `DEMO_USDC` from the creator's associated token account into the server vault token account. Winning releases it back to the creator. Losing leaves it in the vault. This is still MVP custody, not a production protocol.
+
 ## Product Rules
 
 For the MVP, the rules stay intentionally simple:
