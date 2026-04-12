@@ -202,7 +202,7 @@ export type CreateCommitmentForm = {
   title: string;
   description: string;
   stakeAmount: string;
-  deadlineDays: number;
+  deadline: string;
   validatorIds: string[];
 };
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import { OB, TYPO, FONT_MONO } from "../../src/theme/obsidian";
@@ -13,6 +13,20 @@ import {
 import { useAppData } from "../../src/data/provider";
 import { formatCurrency } from "../../src/data/selectors";
 
+const pad = (value: number) => String(value).padStart(2, "0");
+
+const toDateKey = (date: Date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+const parseLocalDeadline = (dateKey: string, time: string): Date | null => {
+  if (!dateKey || !/^\d{2}:\d{2}$/.test(time)) {
+    return null;
+  }
+
+  const parsed = new Date(`${dateKey}T${time}:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 export default function CreateScreen() {
   const router = useRouter();
   const { circles, createCommitment, currentUser, isLoading } = useAppData();
@@ -21,7 +35,12 @@ export default function CreateScreen() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [stakeAmount, setStakeAmount] = useState("");
-  const [deadlineDays, setDeadlineDays] = useState(3);
+  const [selectedDate, setSelectedDate] = useState("");
+  const [deadlineTime, setDeadlineTime] = useState("");
+  const [visibleMonth, setVisibleMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -34,13 +53,38 @@ export default function CreateScreen() {
   const numericStake = Number(stakeAmount);
   const stakeValid =
     stakeAmount.length > 0 && Number.isFinite(numericStake) && numericStake > 0;
+  const deadline = parseLocalDeadline(selectedDate, deadlineTime);
+  const deadlineValid = Boolean(deadline && deadline.getTime() > Date.now());
+  const calendarDays = useMemo(() => {
+    const year = visibleMonth.getFullYear();
+    const month = visibleMonth.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const entries: Array<{ key: string; dateKey: string | null; day: number | null }> = [];
+
+    for (let index = 0; index < firstDay; index += 1) {
+      entries.push({ key: `blank-${index}`, dateKey: null, day: null });
+    }
+
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const dateKey = `${year}-${pad(month + 1)}-${pad(day)}`;
+      entries.push({ key: dateKey, dateKey, day });
+    }
+
+    return entries;
+  }, [visibleMonth]);
+  const monthLabel = visibleMonth.toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
 
   const canCreate =
     !isSubmitting &&
     !!currentUser &&
     !!selectedCircleId &&
     title.trim().length > 0 &&
-    stakeValid;
+    stakeValid &&
+    deadlineValid;
 
   const handleCreatePact = async () => {
     setSubmitError(null);
@@ -57,6 +101,10 @@ export default function CreateScreen() {
       setSubmitError("Enter a valid stake amount.");
       return;
     }
+    if (!deadlineValid || !deadline) {
+      setSubmitError("Choose a future deadline.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -65,7 +113,7 @@ export default function CreateScreen() {
         title,
         description,
         stakeAmount,
-        deadlineDays,
+        deadline: deadline.toISOString(),
         validatorIds: [],
       });
       router.push(`/pact/${commitment.id}`);
@@ -260,50 +308,149 @@ export default function CreateScreen() {
           {/* ── Deadline ── */}
           <FadeUp delay={240}>
             <SectionLabel label="DEADLINE" compact />
-            {/* Segmented control — one row, three options */}
             <View
               style={{
-                flexDirection: "row",
                 backgroundColor: OB.surfaceLift,
                 borderWidth: 1,
                 borderColor: OB.borderBright,
                 borderRadius: 14,
-                padding: 4,
-                gap: 4,
+                padding: 14,
+                gap: 12,
               }}
             >
-              {([1, 3, 7] as const).map((days) => {
-                const isSelected = deadlineDays === days;
-                return (
-                  <BouncyPressable
-                    key={days}
-                    onPress={() => setDeadlineDays(days)}
-                    style={{ flex: 1 }}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <BouncyPressable
+                  onPress={() =>
+                    setVisibleMonth(
+                      new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1)
+                    )
+                  }
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: OB.borderBright,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
                   >
-                    <View
-                      style={{
-                        backgroundColor: isSelected ? OB.accent : "transparent",
-                        borderRadius: 10,
-                        paddingVertical: 13,
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 13,
-                          fontWeight: "700",
-                          color: isSelected ? "#000000" : OB.textSecondary,
-                          letterSpacing: 0.4,
-                          fontVariant: ["tabular-nums"],
-                        }}
-                      >
-                        {days} {days === 1 ? "DAY" : "DAYS"}
-                      </Text>
+                    <Text style={[TYPO.h3, { color: OB.textSecondary }]}>{"<"}</Text>
+                  </View>
+                </BouncyPressable>
+                <Text style={[TYPO.h3, { color: OB.textPrimary }]}>{monthLabel}</Text>
+                <BouncyPressable
+                  onPress={() =>
+                    setVisibleMonth(
+                      new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1)
+                    )
+                  }
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: OB.borderBright,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text style={[TYPO.h3, { color: OB.textSecondary }]}>{">"}</Text>
+                  </View>
+                </BouncyPressable>
+              </View>
+
+              <View style={{ flexDirection: "row" }}>
+                {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
+                  <Text
+                    key={`${day}-${index}`}
+                    style={[
+                      TYPO.small,
+                      {
+                        flex: 1,
+                        textAlign: "center",
+                        color: OB.textMuted,
+                      },
+                    ]}
+                  >
+                    {day}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                {calendarDays.map((entry) => {
+                  const isSelected = entry.dateKey === selectedDate;
+                  const isPast =
+                    entry.dateKey !== null &&
+                    new Date(`${entry.dateKey}T23:59:59`).getTime() < Date.now();
+
+                  return (
+                    <View key={entry.key} style={{ width: `${100 / 7}%` as any, padding: 3 }}>
+                      {entry.dateKey ? (
+                        <BouncyPressable
+                          onPress={() => {
+                            if (!isPast) {
+                              setSelectedDate(entry.dateKey!);
+                            }
+                          }}
+                          disabled={isPast}
+                        >
+                          <View
+                            style={{
+                              height: 38,
+                              borderRadius: 8,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: isSelected ? OB.accent : OB.surface,
+                              borderWidth: 1,
+                              borderColor: isSelected ? OB.accent : OB.border,
+                              opacity: isPast ? 0.35 : 1,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: FONT_MONO,
+                                fontSize: 13,
+                                fontWeight: "700",
+                                color: isSelected ? "#000000" : OB.textSecondary,
+                                fontVariant: ["tabular-nums"],
+                              }}
+                            >
+                              {entry.day}
+                            </Text>
+                          </View>
+                        </BouncyPressable>
+                      ) : (
+                        <View style={{ height: 38 }} />
+                      )}
                     </View>
-                  </BouncyPressable>
-                );
-              })}
+                  );
+                })}
+              </View>
+            </View>
+            <View style={{ marginTop: 12 }}>
+              <InputField
+                value={deadlineTime}
+                onChangeText={setDeadlineTime}
+                placeholder="Time (HH:MM)"
+                keyboardType="default"
+              />
+              {deadlineTime.length > 0 && !deadlineValid ? (
+                <Text style={[TYPO.small, { color: OB.danger, marginTop: 8 }]}>
+                  Choose a future date and time
+                </Text>
+              ) : null}
             </View>
           </FadeUp>
 
