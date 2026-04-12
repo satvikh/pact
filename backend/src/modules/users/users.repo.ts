@@ -55,6 +55,19 @@ export const findUsersByIds = async (userIds: string[]): Promise<DbUser[]> => {
   return (data ?? []) as DbUser[];
 };
 
+export const listUsers = async (): Promise<DbUser[]> => {
+  const { data, error } = await supabase
+    .from("users")
+    .select(userColumns)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as DbUser[];
+};
+
 export const createUser = async (input: CreateUserInput): Promise<DbUser> => {
   const { data, error } = await supabase
     .from("users")

@@ -10,6 +10,7 @@ import { chainService } from "./modules/chain/chain.service.js";
 import { registerCommitmentRoutes } from "./modules/commitments/commitment.routes.js";
 import { registerCircleRoutes } from "./modules/circles/circles.routes.js";
 import { registerDevRoutes } from "./modules/dev/dev.routes.js";
+import { registerUserRoutes } from "./modules/users/users.routes.js";
 import { registerWalletRoutes } from "./modules/wallets/wallets.routes.js";
 
 export const buildServer = async () => {
@@ -23,6 +24,7 @@ export const buildServer = async () => {
 
   await registerAuthPlugin(app);
   await registerAuthRoutes(app);
+  await registerUserRoutes(app);
   await registerWalletRoutes(app);
   await registerCircleRoutes(app);
   await registerCommitmentRoutes(app);

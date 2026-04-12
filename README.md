@@ -58,6 +58,7 @@ Authenticated user bootstrap works in this order:
 ### Authenticated
 
 - `GET /auth/me`
+- `GET /users`
 - `GET /wallets/me`
 - `POST /commitments`
 - `GET /commitments`
@@ -136,6 +137,7 @@ Copy `mobile/.env.example` to `.env` and set:
 - `EXPO_PUBLIC_AUTH0_CLIENT_ID`
 - `EXPO_PUBLIC_AUTH0_AUDIENCE`
 - `EXPO_PUBLIC_API_BASE_URL`
+- `EXPO_PUBLIC_DATA_SOURCE=api`
 
 The mobile app uses the Auth0 React Native SDK, so Expo Go is not supported. Use a
 custom dev client or native build when testing authentication.
