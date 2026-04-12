@@ -5,7 +5,7 @@ import { OB, TYPO, FONT_DISPLAY, FONT_MONO } from "../../theme/obsidian";
 export function FadeUp({
   delay = 0,
   children,
-  distance = 22,
+  distance = 24,
 }: {
   delay?: number;
   children: React.ReactNode;
@@ -17,7 +17,7 @@ export function FadeUp({
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 580,
+        duration: 600,
         delay,
         useNativeDriver: true,
         easing: Easing.out(Easing.cubic),
@@ -27,7 +27,7 @@ export function FadeUp({
         delay,
         useNativeDriver: true,
         friction: 8,
-        tension: 45,
+        tension: 42,
       }),
     ]).start();
   }, []);
@@ -56,7 +56,7 @@ export function BouncyPressable({
       onPress={onPress}
       onPressIn={() =>
         Animated.spring(scale, {
-          toValue: 0.96,
+          toValue: 0.95,
           useNativeDriver: true,
           speed: 40,
         }).start()
@@ -65,8 +65,8 @@ export function BouncyPressable({
         Animated.spring(scale, {
           toValue: 1,
           useNativeDriver: true,
-          speed: 28,
-          bounciness: 7,
+          speed: 26,
+          bounciness: 8,
         }).start();
       }}
     >
@@ -117,14 +117,14 @@ export function WalletDot() {
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
-          toValue: 0.15,
-          duration: 1800,
+          toValue: 0.1,
+          duration: 2000,
           useNativeDriver: true,
           easing: Easing.inOut(Easing.ease),
         }),
         Animated.timing(pulse, {
           toValue: 1,
-          duration: 1800,
+          duration: 2000,
           useNativeDriver: true,
           easing: Easing.inOut(Easing.ease),
         }),
@@ -137,29 +137,29 @@ export function WalletDot() {
         position: "relative",
         justifyContent: "center",
         alignItems: "center",
-        width: 14,
-        height: 14,
+        width: 16,
+        height: 16,
       }}
     >
       <Animated.View
         style={{
           position: "absolute",
-          width: 14,
-          height: 14,
-          borderRadius: 7,
+          width: 16,
+          height: 16,
+          borderRadius: 8,
           backgroundColor: OB.accent,
-          opacity: Animated.multiply(pulse, 0.4),
+          opacity: Animated.multiply(pulse, 0.45),
         }}
       />
       <View
         style={{
-          width: 7,
-          height: 7,
-          borderRadius: 3.5,
+          width: 8,
+          height: 8,
+          borderRadius: 4,
           backgroundColor: OB.accent,
           shadowColor: OB.accent,
           shadowOpacity: 1,
-          shadowRadius: 8,
+          shadowRadius: 10,
           shadowOffset: { width: 0, height: 0 },
         }}
       />
@@ -167,19 +167,29 @@ export function WalletDot() {
   );
 }
 
+// Terminal-prompt style section label
 export function SectionLabel({ label }: { label: string }) {
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
+        gap: 10,
         marginBottom: 16,
-        marginTop: 36,
+        marginTop: 40,
       }}
     >
-      <View style={{ height: 1, width: 20, backgroundColor: OB.border }} />
-      <Text style={[TYPO.label, { color: OB.textMuted, letterSpacing: 2 }]}>
+      <Text
+        style={{
+          fontFamily: FONT_MONO,
+          fontSize: 12,
+          color: OB.accent,
+          fontWeight: "700",
+        }}
+      >
+        ›
+      </Text>
+      <Text style={[TYPO.label, { color: OB.textSecondary, letterSpacing: 2.2 }]}>
         {label}
       </Text>
       <View style={{ height: 1, flex: 1, backgroundColor: OB.border }} />
@@ -189,7 +199,7 @@ export function SectionLabel({ label }: { label: string }) {
 
 export function Avatar({
   letter,
-  size = 22,
+  size = 24,
   bold = false,
 }: {
   letter: string;
@@ -212,9 +222,9 @@ export function Avatar({
       <Text
         style={{
           fontFamily: FONT_MONO,
-          fontSize: size * 0.45,
+          fontSize: size * 0.42,
           color: bold ? OB.textPrimary : OB.textSecondary,
-          fontWeight: bold ? "700" : "400",
+          fontWeight: bold ? "700" : "500",
         }}
       >
         {letter}
@@ -234,20 +244,20 @@ export function Pill({
     green: {
       color: OB.accent,
       bg: OB.accentDim,
-      border: "rgba(0, 255, 136, 0.22)",
+      border: "rgba(0, 255, 136, 0.25)",
     },
     amber: {
       color: OB.warning,
       bg: OB.warningDim,
-      border: "rgba(255, 176, 0, 0.22)",
+      border: "rgba(255, 176, 0, 0.25)",
     },
     red: {
       color: OB.danger,
       bg: OB.dangerDim,
-      border: "rgba(255, 51, 102, 0.22)",
+      border: "rgba(255, 51, 102, 0.25)",
     },
     muted: {
-      color: OB.textSecondary,
+      color: OB.textMuted,
       bg: OB.surfaceHover,
       border: OB.borderBright,
     },
@@ -259,7 +269,7 @@ export function Pill({
         backgroundColor: colors.bg,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 5,
+        borderRadius: 4,
         paddingHorizontal: 9,
         paddingVertical: 5,
       }}
@@ -269,8 +279,8 @@ export function Pill({
           TYPO.small,
           {
             color: colors.color,
-            fontWeight: "600",
-            letterSpacing: 1.2,
+            fontWeight: "700",
+            letterSpacing: 1.5,
             textTransform: "uppercase",
           },
         ]}
@@ -286,8 +296,8 @@ export function ProgressBar({ fill }: { fill: number }) {
   useEffect(() => {
     Animated.timing(width, {
       toValue: fill,
-      duration: 950,
-      delay: 450,
+      duration: 1000,
+      delay: 500,
       useNativeDriver: false,
       easing: Easing.out(Easing.cubic),
     }).start();
@@ -295,7 +305,7 @@ export function ProgressBar({ fill }: { fill: number }) {
   return (
     <View
       style={{
-        height: 3,
+        height: 4,
         backgroundColor: OB.border,
         marginTop: 18,
         borderRadius: 2,
@@ -312,8 +322,8 @@ export function ProgressBar({ fill }: { fill: number }) {
             outputRange: ["0%", "100%"],
           }),
           shadowColor: OB.accent,
-          shadowOpacity: 0.8,
-          shadowRadius: 5,
+          shadowOpacity: 0.9,
+          shadowRadius: 6,
           shadowOffset: { width: 0, height: 0 },
         }}
       />
@@ -340,24 +350,21 @@ export function CTA({
       <View
         style={{
           backgroundColor: isPrimary
-            ? OB.accent
+            ? disabled
+              ? OB.borderBright
+              : OB.accent
             : isDanger
             ? "transparent"
-            : OB.surface,
-          borderWidth: 1,
-          borderColor: isPrimary
-            ? OB.accent
-            : isDanger
-            ? OB.danger
-            : OB.borderBright,
-          borderRadius: 10,
-          paddingVertical: 18,
+            : OB.surfaceLift,
+          borderWidth: isPrimary ? 0 : 1,
+          borderColor: isDanger ? OB.danger : OB.borderBright,
+          borderRadius: 12,
+          paddingVertical: 20,
           alignItems: "center",
-          shadowColor: isPrimary ? OB.accent : isDanger ? OB.danger : "transparent",
-          shadowOpacity: isPrimary ? 0.35 : isDanger ? 0.2 : 0,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 6 },
-          opacity: disabled ? 0.45 : 1,
+          shadowColor: isPrimary && !disabled ? OB.accent : "transparent",
+          shadowOpacity: 0.45,
+          shadowRadius: 24,
+          shadowOffset: { width: 0, height: 8 },
         }}
       >
         <Text
@@ -365,7 +372,13 @@ export function CTA({
             fontFamily: FONT_DISPLAY,
             fontSize: 14,
             fontWeight: "700",
-            color: isPrimary ? "#000000" : isDanger ? OB.danger : OB.textPrimary,
+            color: isPrimary
+              ? disabled
+                ? OB.textMuted
+                : "#000000"
+              : isDanger
+              ? OB.danger
+              : OB.textPrimary,
             letterSpacing: 0.8,
           }}
         >
@@ -418,10 +431,10 @@ export function BackRow({
     >
       <View
         style={{
-          width: 32,
-          height: 32,
-          borderRadius: 16,
-          backgroundColor: OB.surface,
+          width: 34,
+          height: 34,
+          borderRadius: 17,
+          backgroundColor: OB.surfaceLift,
           borderWidth: 1,
           borderColor: OB.borderBright,
           alignItems: "center",
@@ -439,7 +452,7 @@ export function BackRow({
           }}
         />
       </View>
-      <Text style={[TYPO.label, { color: OB.textPrimary, letterSpacing: 1.5 }]}>
+      <Text style={[TYPO.label, { color: OB.textPrimary, letterSpacing: 2 }]}>
         {label}
       </Text>
     </BouncyPressable>
@@ -459,28 +472,29 @@ export function MetricBox({
     <View
       style={{
         flex: 1,
-        backgroundColor: OB.surface,
+        backgroundColor: OB.surfaceLift,
         borderWidth: 1,
-        borderColor: OB.borderBright,
-        borderRadius: 12,
-        padding: 22,
-        overflow: "hidden",
+        borderColor: OB.border,
+        borderTopWidth: valueColor ? 2 : 1,
+        borderTopColor: valueColor ?? OB.border,
+        borderRadius: 10,
+        padding: 20,
       }}
     >
       <Text
         style={{
           fontFamily: FONT_MONO,
-          fontSize: 28,
+          fontSize: 30,
           fontWeight: "700",
           color: valueColor || OB.textPrimary,
           marginBottom: 8,
-          letterSpacing: -0.5,
+          letterSpacing: -1,
           fontVariant: ["tabular-nums"],
         }}
       >
         {value}
       </Text>
-      <Text style={[TYPO.label, { color: OB.textMuted }]}>{label}</Text>
+      <Text style={[TYPO.label, { color: OB.textMuted, fontSize: 9 }]}>{label}</Text>
     </View>
   );
 }
@@ -495,9 +509,9 @@ export function RuleBox({
   return (
     <View
       style={{
-        backgroundColor: OB.surfaceHover,
+        backgroundColor: OB.surfaceLift,
         borderWidth: 1,
-        borderColor: OB.borderBright,
+        borderColor: OB.border,
         borderRadius: 10,
         paddingHorizontal: 18,
         paddingVertical: 16,
@@ -547,23 +561,24 @@ export function InputField({
       multiline={multiline}
       secureTextEntry={secureTextEntry}
       style={{
-        backgroundColor: OB.surface,
+        backgroundColor: OB.surfaceLift,
         borderWidth: 1,
         borderColor: OB.borderBright,
         borderRadius: 10,
         paddingHorizontal: 18,
-        paddingVertical: multiline ? 18 : 16,
-        minHeight: multiline ? 120 : undefined,
+        paddingVertical: multiline ? 18 : 17,
+        minHeight: multiline ? 100 : undefined,
         color: OB.textPrimary,
         fontFamily: FONT_MONO,
-        fontSize: 13,
-        lineHeight: 20,
+        fontSize: 14,
+        lineHeight: multiline ? 22 : undefined,
         textAlignVertical: multiline ? "top" : "center",
       }}
     />
   );
 }
 
+// Solid-fill chip — selected = solid green, unselected = transparent
 export function ChoiceChip({
   label,
   selected,
@@ -577,21 +592,23 @@ export function ChoiceChip({
     <BouncyPressable onPress={onPress}>
       <View
         style={{
-          backgroundColor: selected ? OB.accentDim : OB.surface,
+          backgroundColor: selected ? OB.accent : "transparent",
           borderWidth: 1,
           borderColor: selected ? OB.accent : OB.borderBright,
-          borderRadius: 999,
+          borderRadius: 7,
           paddingHorizontal: 16,
-          paddingVertical: 10,
+          paddingVertical: 11,
         }}
       >
         <Text
-          style={[
-            TYPO.label,
-            {
-              color: selected ? OB.accent : OB.textSecondary,
-            },
-          ]}
+          style={{
+            fontFamily: FONT_MONO,
+            fontSize: 11,
+            fontWeight: "700",
+            color: selected ? "#000000" : OB.textSecondary,
+            letterSpacing: 1.5,
+            textTransform: "uppercase",
+          }}
         >
           {label}
         </Text>
@@ -610,14 +627,20 @@ export function NoticeCard({
   return (
     <View
       style={{
-        backgroundColor: OB.surface,
-        borderWidth: 1,
-        borderColor: OB.border,
-        borderRadius: 12,
-        padding: 22,
+        backgroundColor: OB.surfaceLift,
+        borderTopWidth: 1,
+        borderRightWidth: 1,
+        borderBottomWidth: 1,
+        borderLeftWidth: 3,
+        borderTopColor: OB.border,
+        borderRightColor: OB.border,
+        borderBottomColor: OB.border,
+        borderLeftColor: OB.borderBright,
+        borderRadius: 10,
+        padding: 20,
       }}
     >
-      <Text style={[TYPO.h3, { marginBottom: 8 }]}>{title}</Text>
+      <Text style={[TYPO.h3, { marginBottom: 6 }]}>{title}</Text>
       <Text style={TYPO.body}>{body}</Text>
     </View>
   );

@@ -18,7 +18,7 @@ import {
   formatWalletAddress,
   getProfileStats,
 } from "../../src/data/selectors";
-import { OB, TYPO } from "../../src/theme/obsidian";
+import { OB, TYPO, FONT_MONO } from "../../src/theme/obsidian";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -91,9 +91,9 @@ export default function SettingsScreen() {
       <ScrollView
         style={{ flex: 1, backgroundColor: OB.bg }}
         contentContainerStyle={{
-          paddingHorizontal: 20,
+          paddingHorizontal: 24,
           paddingBottom: 140,
-          paddingTop: 64,
+          paddingTop: 68,
         }}
       >
         <NoticeCard
@@ -109,26 +109,62 @@ export default function SettingsScreen() {
     wallet?.solUsdValue !== null && wallet?.solUsdValue !== undefined
       ? formatCurrency(wallet.solUsdValue)
       : "—";
+  const initial = currentUser.name.trim().charAt(0).toUpperCase();
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: OB.bg }}
       contentContainerStyle={{
-        paddingHorizontal: 20,
+        paddingHorizontal: 24,
         paddingBottom: 140,
-        paddingTop: 64,
+        paddingTop: 68,
       }}
       showsVerticalScrollIndicator={false}
     >
-      {/* ── Header ── */}
+      {/* ── Header with avatar ── */}
       <FadeUp delay={0}>
-        <Text style={[TYPO.label, { color: OB.accent, marginBottom: 10 }]}>
-          SETTINGS
-        </Text>
-        <Text style={[TYPO.h1, { marginBottom: 6 }]}>{currentUser.name}</Text>
-        <Text style={[TYPO.body, { color: OB.textMuted, marginBottom: 28 }]}>
-          {currentUser.email}
-        </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 18,
+            marginBottom: 28,
+          }}
+        >
+          {/* Avatar circle */}
+          <View
+            style={{
+              width: 58,
+              height: 58,
+              borderRadius: 29,
+              backgroundColor: OB.accentDim,
+              borderWidth: 1,
+              borderColor: "rgba(0,255,136,0.3)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FONT_MONO,
+                fontSize: 24,
+                fontWeight: "700",
+                color: OB.accent,
+              }}
+            >
+              {initial}
+            </Text>
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <Text style={[TYPO.h1, { fontSize: 30, marginBottom: 2 }]}>
+              {currentUser.name}
+            </Text>
+            <Text style={[TYPO.small, { color: OB.textMuted }]}>
+              {currentUser.email}
+            </Text>
+          </View>
+        </View>
 
         {/* ── Wallet Card ── */}
         <View
@@ -136,20 +172,23 @@ export default function SettingsScreen() {
             backgroundColor: OB.surfaceHover,
             borderWidth: 1,
             borderColor: OB.accentDim,
-            borderRadius: 16,
+            borderTopWidth: 2,
+            borderTopColor: "rgba(0,255,136,0.4)",
+            borderRadius: 14,
             padding: 26,
           }}
         >
-          <Text style={[TYPO.label, { color: OB.accent, marginBottom: 14 }]}>
+          <Text style={[TYPO.label, { color: OB.textMuted, marginBottom: 12 }]}>
             WALLET
           </Text>
           <Text style={TYPO.dataLg}>{walletUsdValue}</Text>
+
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               gap: 10,
-              marginTop: 14,
+              marginTop: 16,
             }}
           >
             <Text style={TYPO.body}>
@@ -170,6 +209,7 @@ export default function SettingsScreen() {
               </>
             )}
           </View>
+
           {wallet?.environment && (
             <View
               style={{
@@ -188,7 +228,7 @@ export default function SettingsScreen() {
                   TYPO.small,
                   {
                     color: OB.accent,
-                    letterSpacing: 1.2,
+                    letterSpacing: 1.5,
                     textTransform: "uppercase",
                   },
                 ]}
@@ -200,44 +240,69 @@ export default function SettingsScreen() {
         </View>
       </FadeUp>
 
+      {/* ── Stats ── */}
+      <FadeUp delay={80}>
+        <SectionLabel label="STATS" />
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <MetricBox
+              value={String(stats.active)}
+              label="ACTIVE"
+              valueColor={OB.accent}
+            />
+            <MetricBox value={`${stats.winRate}%`} label="WIN RATE" />
+          </View>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <MetricBox value={String(stats.validating)} label="VALIDATING" />
+            <MetricBox
+              value={formatCurrency(stats.totalStaked)}
+              label="STAKED"
+            />
+          </View>
+        </View>
+      </FadeUp>
+
       {/* ── Circles ── */}
-      <FadeUp delay={100}>
+      <FadeUp delay={140}>
         <SectionLabel label="CIRCLES" />
 
         {circles.length > 0 && (
-          <View style={{ gap: 10, marginBottom: 16 }}>
-            {circles.map((circle) => (
-              <BouncyPressable
-                key={circle.id}
-                onPress={() => router.push(`/circle/${circle.id}` as any)}
-              >
-                <View
-                  style={{
-                    backgroundColor: OB.surface,
-                    borderWidth: 1,
-                    borderColor: OB.borderBright,
-                    borderRadius: 12,
-                    padding: 18,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
+          <View style={{ gap: 10, marginBottom: 14 }}>
+            {circles.map((circle) => {
+              const pactCount = 0;
+              return (
+                <BouncyPressable
+                  key={circle.id}
+                  onPress={() => router.push(`/circle/${circle.id}` as any)}
                 >
-                  <View style={{ gap: 4 }}>
-                    <Text style={TYPO.h3}>{circle.title}</Text>
-                    <Text style={[TYPO.small, { color: OB.textMuted }]}>
-                      {circle.members.length} member
-                      {circle.members.length !== 1 ? "s" : ""}
-                    </Text>
+                  <View
+                    style={{
+                      backgroundColor: OB.surfaceLift,
+                      borderWidth: 1,
+                      borderColor: OB.borderBright,
+                      borderRadius: 12,
+                      padding: 18,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <View style={{ gap: 4 }}>
+                      <Text style={TYPO.h3}>{circle.title}</Text>
+                      <Text style={[TYPO.small, { color: OB.textMuted }]}>
+                        {circle.members.length} member
+                        {circle.members.length !== 1 ? "s" : ""}
+                      </Text>
+                    </View>
+                    <Text style={{ color: OB.textMuted, fontSize: 22 }}>›</Text>
                   </View>
-                  <Text style={{ color: OB.textMuted, fontSize: 20 }}>›</Text>
-                </View>
-              </BouncyPressable>
-            ))}
+                </BouncyPressable>
+              );
+            })}
           </View>
         )}
 
-        {/* Action row */}
+        {/* Action buttons */}
         <View style={{ flexDirection: "row", gap: 10 }}>
           <BouncyPressable
             onPress={() => toggleForm("create")}
@@ -246,12 +311,12 @@ export default function SettingsScreen() {
             <View
               style={{
                 backgroundColor:
-                  activeForm === "create" ? OB.accentDim : OB.surface,
+                  activeForm === "create" ? OB.accent : OB.surfaceLift,
                 borderWidth: 1,
                 borderColor:
                   activeForm === "create" ? OB.accent : OB.borderBright,
                 borderRadius: 10,
-                paddingVertical: 15,
+                paddingVertical: 16,
                 alignItems: "center",
               }}
             >
@@ -260,7 +325,8 @@ export default function SettingsScreen() {
                   TYPO.label,
                   {
                     color:
-                      activeForm === "create" ? OB.accent : OB.textSecondary,
+                      activeForm === "create" ? "#000000" : OB.textSecondary,
+                    letterSpacing: 1.8,
                   },
                 ]}
               >
@@ -275,12 +341,12 @@ export default function SettingsScreen() {
             <View
               style={{
                 backgroundColor:
-                  activeForm === "join" ? OB.accentDim : OB.surface,
+                  activeForm === "join" ? OB.accent : OB.surfaceLift,
                 borderWidth: 1,
                 borderColor:
                   activeForm === "join" ? OB.accent : OB.borderBright,
                 borderRadius: 10,
-                paddingVertical: 15,
+                paddingVertical: 16,
                 alignItems: "center",
               }}
             >
@@ -289,7 +355,8 @@ export default function SettingsScreen() {
                   TYPO.label,
                   {
                     color:
-                      activeForm === "join" ? OB.accent : OB.textSecondary,
+                      activeForm === "join" ? "#000000" : OB.textSecondary,
+                    letterSpacing: 1.8,
                   },
                 ]}
               >
@@ -339,28 +406,9 @@ export default function SettingsScreen() {
         )}
       </FadeUp>
 
-      {/* ── Stats ── */}
-      <FadeUp delay={160}>
-        <SectionLabel label="STATS" />
-        <View style={{ gap: 12 }}>
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <MetricBox
-              value={String(stats.active)}
-              label="ACTIVE"
-              valueColor={OB.accent}
-            />
-            <MetricBox value={`${stats.winRate}%`} label="WIN RATE" />
-          </View>
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <MetricBox value={String(stats.validating)} label="VALIDATING" />
-            <MetricBox value={formatCurrency(stats.totalStaked)} label="STAKED" />
-          </View>
-        </View>
-      </FadeUp>
-
       {/* ── Sign Out ── */}
-      <FadeUp delay={220}>
-        <View style={{ marginTop: 48 }}>
+      <FadeUp delay={200}>
+        <View style={{ marginTop: 44 }}>
           <CTA
             label="SIGN OUT"
             variant="secondary"

@@ -1,12 +1,17 @@
-import React, { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
-
-import { InputField, NoticeCard } from "../components/ui/primitives";
-import { OB, TYPO } from "../theme/obsidian";
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { BouncyPressable, InputField } from "../components/ui/primitives";
+import { OB, TYPO, FONT_DISPLAY, FONT_MONO } from "../theme/obsidian";
 import { usePactAuth } from "./PactAuthProvider";
 
 export const AuthScreen = () => {
-  const { currentUser, error, isConfigured, isLoading, signIn, signUp } = usePactAuth();
+  const { error, isConfigured, isLoading, signIn, signUp } = usePactAuth();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -14,27 +19,7 @@ export const AuthScreen = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const copy = useMemo(
-    () =>
-      mode === "sign-in"
-        ? {
-            eyebrow: "SUPABASE SIGN-IN",
-            title: "Log in to open your Pact account",
-            body:
-              "Use your Pact email and password to sign in. Supabase manages the auth session, and the backend loads your profile and wallet after login.",
-            button: "SIGN IN",
-            toggle: "Need an account? Create one",
-          }
-        : {
-            eyebrow: "SUPABASE SIGN-UP",
-            title: "Create your Pact account",
-            body:
-              "Set up your account with email and password. Once Supabase creates the session, Pact links or creates your app profile and wallet automatically.",
-            button: "CREATE ACCOUNT",
-            toggle: "Already have an account? Sign in",
-          },
-    [mode],
-  );
+  const isSignIn = mode === "sign-in";
 
   if (isLoading) {
     return (
@@ -48,7 +33,9 @@ export const AuthScreen = () => {
         }}
       >
         <ActivityIndicator size="large" color={OB.accent} />
-        <Text style={TYPO.body}>Restoring your session...</Text>
+        <Text style={[TYPO.small, { color: OB.textMuted }]}>
+          Restoring session...
+        </Text>
       </View>
     );
   }
@@ -56,16 +43,14 @@ export const AuthScreen = () => {
   const handleSubmit = async () => {
     setSubmitError(null);
 
-    if (mode === "sign-up" && !name.trim()) {
-      setSubmitError("Name is required to create an account.");
+    if (!isSignIn && !name.trim()) {
+      setSubmitError("Name is required.");
       return;
     }
-
     if (!email.trim()) {
       setSubmitError("Email is required.");
       return;
     }
-
     if (password.length < 6) {
       setSubmitError("Password must be at least 6 characters.");
       return;
@@ -73,13 +58,15 @@ export const AuthScreen = () => {
 
     setIsSubmitting(true);
     try {
-      if (mode === "sign-in") {
+      if (isSignIn) {
         await signIn(email, password);
       } else {
         await signUp(name, email, password);
       }
     } catch (authError) {
-      setSubmitError(authError instanceof Error ? authError.message : "Authentication failed.");
+      setSubmitError(
+        authError instanceof Error ? authError.message : "Authentication failed."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -90,101 +77,151 @@ export const AuthScreen = () => {
       style={{ flex: 1, backgroundColor: OB.bg }}
       contentContainerStyle={{
         flexGrow: 1,
-        padding: 24,
-        paddingTop: 72,
+        paddingHorizontal: 28,
+        paddingTop: 96,
         paddingBottom: 48,
         justifyContent: "center",
       }}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
-      <View
-        style={{
-          backgroundColor: OB.surface,
-          borderColor: OB.borderBright,
-          borderWidth: 1,
-          borderRadius: 20,
-          padding: 28,
-        }}
-      >
-        <Text style={[TYPO.label, { color: OB.accent, marginBottom: 12 }]}>{copy.eyebrow}</Text>
-        <Text style={[TYPO.h1, { marginBottom: 12 }]}>{copy.title}</Text>
-        <Text style={[TYPO.body, { marginBottom: 28 }]}>{copy.body}</Text>
+      {/* ── Brand mark ── */}
+      <View style={{ marginBottom: 56 }}>
+        <View style={{ flexDirection: "row", gap: 5, marginBottom: 18 }}>
+          {[1, 0.6, 0.3].map((opacity, i) => (
+            <View
+              key={i}
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: 3.5,
+                backgroundColor: OB.accent,
+                opacity,
+              }}
+            />
+          ))}
+        </View>
+        <Text
+          style={{
+            fontFamily: FONT_DISPLAY,
+            fontSize: 60,
+            fontWeight: "800",
+            color: OB.textPrimary,
+            letterSpacing: -4,
+            lineHeight: 56,
+          }}
+        >
+          PACT
+        </Text>
+        <Text
+          style={[
+            TYPO.small,
+            { color: OB.textMuted, marginTop: 10, letterSpacing: 1 },
+          ]}
+        >
+          {isSignIn ? "Welcome back." : "Create your account."}
+        </Text>
+      </View>
 
-        <View style={{ gap: 12, marginBottom: 20 }}>
-          {mode === "sign-up" ? (
-            <InputField value={name} onChangeText={setName} placeholder="Your name" />
-          ) : null}
-          <InputField value={email} onChangeText={setEmail} placeholder="Email" />
+      {/* ── Inputs ── */}
+      <View style={{ gap: 12, marginBottom: 8 }}>
+        {!isSignIn && (
           <InputField
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Password"
-            secureTextEntry
+            value={name}
+            onChangeText={setName}
+            placeholder="Name"
           />
-        </View>
+        )}
+        <InputField
+          value={email}
+          onChangeText={setEmail}
+          placeholder="Email"
+          keyboardType="email-address"
+        />
+        <InputField
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Password"
+          secureTextEntry
+        />
+      </View>
 
-        {submitError ? (
-          <View style={{ marginBottom: 20 }}>
-            <NoticeCard title="Authentication failed" body={submitError} />
-          </View>
-        ) : null}
-
-        <View
-          style={{
-            backgroundColor: OB.surfaceHover,
-            borderColor: OB.border,
-            borderWidth: 1,
-            borderRadius: 14,
-            padding: 16,
-            marginBottom: 20,
-            gap: 10,
-          }}
-        >
-          <Text style={[TYPO.label, { marginBottom: 2 }]}>CURRENT STATUS</Text>
-          <Text style={TYPO.body}>
-            {isConfigured
-              ? "Ready to authenticate with Supabase email/password."
-              : "Missing Supabase or API env vars. Add the values in mobile/.env before signing in."}
-          </Text>
-          {currentUser ? <Text style={TYPO.body}>Signed in as {currentUser.email}</Text> : null}
-          {error ? <Text style={[TYPO.body, { color: OB.warning }]}>{error}</Text> : null}
-        </View>
-
-        <Pressable
-          onPress={() => void handleSubmit()}
-          disabled={!isConfigured || isSubmitting}
-          style={{
-            borderRadius: 14,
-            paddingVertical: 18,
-            alignItems: "center",
-            backgroundColor: isConfigured && !isSubmitting ? OB.accent : OB.borderBright,
-            marginBottom: 12,
-          }}
-        >
+      {/* ── Errors ── */}
+      {(submitError || error) && (
+        <View style={{ marginBottom: 16 }}>
           <Text
             style={[
-              TYPO.label,
-              {
-                color: isConfigured && !isSubmitting ? "#02140B" : OB.textMuted,
-                fontSize: 11,
-                letterSpacing: 1.8,
-              },
+              TYPO.small,
+              { color: OB.danger, marginTop: 10, letterSpacing: 0.5 },
             ]}
           >
-            {isSubmitting ? "WORKING..." : copy.button}
+            {submitError ?? error}
           </Text>
-        </Pressable>
+        </View>
+      )}
 
-        <Pressable
-          onPress={() => {
-            setMode((current) => (current === "sign-in" ? "sign-up" : "sign-in"));
-            setSubmitError(null);
-          }}
-          style={{ alignItems: "center", paddingVertical: 10 }}
+      {/* ── Submit ── */}
+      <View style={{ marginTop: 16 }}>
+        <BouncyPressable
+          onPress={() => void handleSubmit()}
+          disabled={!isConfigured || isSubmitting}
         >
-          <Text style={[TYPO.small, { color: OB.textMuted }]}>{copy.toggle}</Text>
-        </Pressable>
+          <View
+            style={{
+              backgroundColor:
+                isConfigured && !isSubmitting ? OB.accent : OB.borderBright,
+              borderRadius: 12,
+              paddingVertical: 20,
+              alignItems: "center",
+              shadowColor: isConfigured ? OB.accent : "transparent",
+              shadowOpacity: 0.4,
+              shadowRadius: 22,
+              shadowOffset: { width: 0, height: 8 },
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FONT_DISPLAY,
+                fontSize: 14,
+                fontWeight: "700",
+                color:
+                  isConfigured && !isSubmitting ? "#000000" : OB.textMuted,
+                letterSpacing: 0.8,
+              }}
+            >
+              {isSubmitting
+                ? "WORKING..."
+                : isSignIn
+                ? "SIGN IN"
+                : "CREATE ACCOUNT"}
+            </Text>
+          </View>
+        </BouncyPressable>
+
+        {!isConfigured && (
+          <Text
+            style={[
+              TYPO.small,
+              { color: OB.textMuted, textAlign: "center", marginTop: 10 },
+            ]}
+          >
+            Config missing — check your .env file.
+          </Text>
+        )}
       </View>
+
+      {/* ── Toggle ── */}
+      <Pressable
+        onPress={() => {
+          setMode((cur) => (cur === "sign-in" ? "sign-up" : "sign-in"));
+          setSubmitError(null);
+        }}
+        style={{ alignItems: "center", paddingVertical: 20, marginTop: 8 }}
+      >
+        <Text style={[TYPO.small, { color: OB.textMuted }]}>
+          {isSignIn ? "New here? Create an account" : "Already have one? Sign in"}
+        </Text>
+      </Pressable>
     </ScrollView>
   );
 };

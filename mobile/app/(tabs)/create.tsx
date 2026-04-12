@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { OB, TYPO } from "../../src/theme/obsidian";
+import { OB, TYPO, FONT_MONO } from "../../src/theme/obsidian";
 import {
   BouncyPressable,
-  ChoiceChip,
   CTA,
   FadeUp,
   InputField,
@@ -85,15 +84,30 @@ export default function CreateScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: OB.bg }}
       contentContainerStyle={{
-        paddingHorizontal: 20,
+        paddingHorizontal: 24,
         paddingBottom: 140,
-        paddingTop: 64,
+        paddingTop: 68,
       }}
       showsVerticalScrollIndicator={false}
     >
       {/* ── Header ── */}
       <FadeUp delay={0}>
-        <Text style={[TYPO.h1, { marginBottom: 32 }]}>Create</Text>
+        <Text
+          style={[
+            TYPO.h1,
+            { fontSize: 46, letterSpacing: -2.5, marginBottom: 2 },
+          ]}
+        >
+          New
+        </Text>
+        <Text
+          style={[
+            TYPO.h1,
+            { fontSize: 46, letterSpacing: -2.5, color: OB.accent, marginBottom: 32 },
+          ]}
+        >
+          Pact.
+        </Text>
       </FadeUp>
 
       {/* ── Circle selector ── */}
@@ -104,7 +118,7 @@ export default function CreateScreen() {
         ) : !hasCircles ? (
           <View style={{ gap: 14 }}>
             <NoticeCard
-              title="No circles yet"
+              title="No circles"
               body="Create or join a circle in Settings before making a pact."
             />
             <CTA
@@ -127,9 +141,11 @@ export default function CreateScreen() {
                 >
                   <View
                     style={{
-                      backgroundColor: isSelected ? OB.accentDim : OB.surface,
+                      backgroundColor: isSelected ? OB.accentDim : OB.surfaceLift,
                       borderWidth: 1,
                       borderColor: isSelected ? OB.accent : OB.borderBright,
+                      borderLeftWidth: isSelected ? 3 : 1,
+                      borderLeftColor: isSelected ? OB.accent : OB.borderBright,
                       borderRadius: 12,
                       padding: 18,
                       flexDirection: "row",
@@ -157,8 +173,8 @@ export default function CreateScreen() {
                       {isSelected && (
                         <View
                           style={{
-                            width: 7,
-                            height: 7,
+                            width: 8,
+                            height: 8,
                             borderRadius: 4,
                             backgroundColor: OB.accent,
                           }}
@@ -176,7 +192,7 @@ export default function CreateScreen() {
         )}
       </FadeUp>
 
-      {/* ── Pact details (only when circles exist) ── */}
+      {/* ── Pact details ── */}
       {hasCircles && (
         <>
           <FadeUp delay={120}>
@@ -196,47 +212,109 @@ export default function CreateScreen() {
             </View>
           </FadeUp>
 
+          {/* ── Stake ── */}
           <FadeUp delay={180}>
             <SectionLabel label="STAKE" />
             <InputField
               value={stakeAmount}
               onChangeText={setStakeAmount}
-              placeholder="50"
+              placeholder="Amount"
               keyboardType="numeric"
             />
-            {stakeAmount.length > 0 && (
-              <Text
-                style={[
-                  TYPO.small,
-                  {
-                    textAlign: "center",
-                    marginTop: 10,
-                    fontSize: 12,
-                    color: stakeValid ? OB.accent : OB.danger,
-                  },
-                ]}
-              >
-                {stakeValid
-                  ? formatCurrency(numericStake)
-                  : "Enter a valid number"}
-              </Text>
-            )}
-          </FadeUp>
 
-          <FadeUp delay={240}>
-            <SectionLabel label="DEADLINE" />
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              {[1, 3, 7].map((days) => (
-                <ChoiceChip
-                  key={days}
-                  label={`${days} DAY${days > 1 ? "S" : ""}`}
-                  selected={deadlineDays === days}
-                  onPress={() => setDeadlineDays(days)}
-                />
-              ))}
+            {/* Dramatic stake preview */}
+            <View
+              style={{
+                alignItems: "center",
+                paddingVertical: 20,
+                borderBottomWidth: 1,
+                borderBottomColor: OB.border,
+                marginBottom: 4,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: stakeValid ? 48 : 36,
+                  fontWeight: "700",
+                  color: stakeValid ? OB.accent : OB.borderBright,
+                  letterSpacing: -2,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {stakeValid ? formatCurrency(numericStake) : "$  —"}
+              </Text>
+              {stakeAmount.length > 0 && !stakeValid && (
+                <Text
+                  style={[
+                    TYPO.small,
+                    { color: OB.danger, marginTop: 6 },
+                  ]}
+                >
+                  Enter a valid number
+                </Text>
+              )}
             </View>
           </FadeUp>
 
+          {/* ── Deadline ── */}
+          <FadeUp delay={240}>
+            <SectionLabel label="DEADLINE" />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {([1, 3, 7] as const).map((days) => {
+                const isSelected = deadlineDays === days;
+                return (
+                  <BouncyPressable
+                    key={days}
+                    onPress={() => setDeadlineDays(days)}
+                    style={{ flex: 1 }}
+                  >
+                    <View
+                      style={{
+                        backgroundColor: isSelected
+                          ? OB.accent
+                          : OB.surfaceLift,
+                        borderWidth: 1,
+                        borderColor: isSelected ? OB.accent : OB.borderBright,
+                        borderRadius: 10,
+                        paddingVertical: 20,
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 32,
+                          fontWeight: "700",
+                          color: isSelected ? "#000000" : OB.textSecondary,
+                          letterSpacing: -1.5,
+                          lineHeight: 34,
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {days}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 9,
+                          fontWeight: "600",
+                          color: isSelected ? "#02140B" : OB.textMuted,
+                          letterSpacing: 1.8,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {days === 1 ? "DAY" : "DAYS"}
+                      </Text>
+                    </View>
+                  </BouncyPressable>
+                );
+              })}
+            </View>
+          </FadeUp>
+
+          {/* ── Submit ── */}
           <FadeUp delay={300}>
             {submitError && (
               <View style={{ marginTop: 20 }}>
@@ -245,7 +323,11 @@ export default function CreateScreen() {
             )}
             <View style={{ marginTop: 28 }}>
               <CTA
-                label={`CREATE PACT · STAKE ${formatCurrency(numericStake || 0)}`}
+                label={
+                  isSubmitting
+                    ? "CREATING..."
+                    : `STAKE ${formatCurrency(numericStake || 0)} · CREATE PACT`
+                }
                 onPress={handleCreatePact}
                 disabled={!canCreate}
               />

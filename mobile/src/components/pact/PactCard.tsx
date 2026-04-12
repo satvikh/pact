@@ -40,32 +40,36 @@ export function PactCard({
     <BouncyPressable onPress={onPress}>
       <View
         style={{
-          backgroundColor: OB.surface,
+          backgroundColor: OB.surfaceLift,
           borderWidth: 1,
           borderColor: OB.borderBright,
           borderRadius: 14,
-          marginBottom: 12,
-          opacity: dimmed ? 0.55 : 1,
+          marginBottom: 14,
+          opacity: dimmed ? 0.5 : 1,
           overflow: "hidden",
           flexDirection: "row",
+          shadowColor: "#000",
+          shadowOpacity: 0.6,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
         }}
       >
         {/* Left accent bar */}
         <View
           style={{
-            width: 3,
+            width: 4,
             backgroundColor: accentColor,
-            opacity: dimmed ? 0.4 : 1,
+            opacity: dimmed ? 0.3 : 1,
           }}
         />
 
-        <View style={{ flex: 1, padding: 20 }}>
+        <View style={{ flex: 1, padding: 22 }}>
           <Text
             style={[
               TYPO.h2,
               {
                 color: dimmed ? OB.textSecondary : OB.textPrimary,
-                marginBottom: 16,
+                marginBottom: 18,
               },
             ]}
           >
@@ -80,9 +84,11 @@ export function PactCard({
             }}
           >
             <View
-              style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}
+              style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}
             >
-              <Text style={[TYPO.dataMd, { color: stakeColor }]}>{stake}</Text>
+              <Text style={[TYPO.dataMd, { color: stakeColor, fontSize: 19 }]}>
+                {stake}
+              </Text>
               <Text style={[TYPO.small, { color: OB.textSecondary }]}>
                 {time}
               </Text>
@@ -101,23 +107,23 @@ export function PactCard({
                 paddingTop: 14,
               }}
             >
-              <View style={{ flexDirection: "row", marginRight: 10 }}>
+              <View style={{ flexDirection: "row", marginRight: 12 }}>
                 {validators.map((v, i) => (
                   <View
                     key={i}
                     style={{
-                      marginLeft: i > 0 ? -7 : 0,
+                      marginLeft: i > 0 ? -8 : 0,
                       borderWidth: 2,
-                      borderColor: OB.surface,
-                      borderRadius: 12,
+                      borderColor: OB.surfaceLift,
+                      borderRadius: 14,
                     }}
                   >
-                    <Avatar letter={v} size={24} />
+                    <Avatar letter={v} size={26} />
                   </View>
                 ))}
               </View>
               <Text style={[TYPO.small, { color: OB.textSecondary }]}>
-                {validators.length} VALIDATORS
+                {validators.length} validator{validators.length !== 1 ? "s" : ""}
               </Text>
             </View>
           )}
