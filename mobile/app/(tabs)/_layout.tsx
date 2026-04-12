@@ -1,15 +1,8 @@
 import { useRef } from "react";
 import { Tabs } from "expo-router";
-import {
-  View,
-  Text,
-  Pressable,
-  Animated,
-  Dimensions,
-  Platform,
-} from "react-native";
+import { View, Text, Pressable, Animated, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { OB, FONT_MONO, FONT_DISPLAY } from "../../src/theme/obsidian";
+import { OB, FONT_MONO } from "../../src/theme/obsidian";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 

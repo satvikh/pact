@@ -302,65 +302,86 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        {/* Action buttons */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <BouncyPressable
-            onPress={() => toggleForm("create")}
-            style={{ flex: 1 }}
-          >
+        {/* Action buttons — full-width stacked rows */}
+        <View style={{ gap: 10 }}>
+          <BouncyPressable onPress={() => toggleForm("create")}>
             <View
               style={{
                 backgroundColor:
-                  activeForm === "create" ? OB.accent : OB.surfaceLift,
+                  activeForm === "create" ? OB.accentDim : OB.surfaceLift,
                 borderWidth: 1,
                 borderColor:
                   activeForm === "create" ? OB.accent : OB.borderBright,
-                borderRadius: 10,
-                paddingVertical: 16,
+                borderRadius: 12,
+                paddingHorizontal: 20,
+                paddingVertical: 18,
+                flexDirection: "row",
                 alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
               <Text
-                style={[
-                  TYPO.label,
-                  {
-                    color:
-                      activeForm === "create" ? "#000000" : OB.textSecondary,
-                    letterSpacing: 1.8,
-                  },
-                ]}
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 14,
+                  fontWeight: "600",
+                  color:
+                    activeForm === "create" ? OB.accent : OB.textPrimary,
+                  letterSpacing: -0.2,
+                }}
               >
-                NEW CIRCLE
+                New Circle
+              </Text>
+              <Text
+                style={{
+                  color:
+                    activeForm === "create" ? OB.accent : OB.textMuted,
+                  fontSize: 22,
+                  lineHeight: 24,
+                  fontWeight: "300",
+                }}
+              >
+                {activeForm === "create" ? "−" : "+"}
               </Text>
             </View>
           </BouncyPressable>
-          <BouncyPressable
-            onPress={() => toggleForm("join")}
-            style={{ flex: 1 }}
-          >
+
+          <BouncyPressable onPress={() => toggleForm("join")}>
             <View
               style={{
                 backgroundColor:
-                  activeForm === "join" ? OB.accent : OB.surfaceLift,
+                  activeForm === "join" ? OB.accentDim : OB.surfaceLift,
                 borderWidth: 1,
                 borderColor:
                   activeForm === "join" ? OB.accent : OB.borderBright,
-                borderRadius: 10,
-                paddingVertical: 16,
+                borderRadius: 12,
+                paddingHorizontal: 20,
+                paddingVertical: 18,
+                flexDirection: "row",
                 alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
               <Text
-                style={[
-                  TYPO.label,
-                  {
-                    color:
-                      activeForm === "join" ? "#000000" : OB.textSecondary,
-                    letterSpacing: 1.8,
-                  },
-                ]}
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 14,
+                  fontWeight: "600",
+                  color:
+                    activeForm === "join" ? OB.accent : OB.textPrimary,
+                  letterSpacing: -0.2,
+                }}
               >
-                JOIN CODE
+                Join with Code
+              </Text>
+              <Text
+                style={{
+                  color: activeForm === "join" ? OB.accent : OB.textMuted,
+                  fontSize: 18,
+                  lineHeight: 22,
+                }}
+              >
+                {activeForm === "join" ? "−" : "→"}
               </Text>
             </View>
           </BouncyPressable>
