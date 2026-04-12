@@ -1,8 +1,12 @@
 node_modules/
 dist/
+reports/
+backend/reports/
 .env
 .env.*
 !.env.example
+.devnet-server-keypair.json
+backend/.devnet-server-keypair.json
 .expo/
 mobile/.expo/
 
