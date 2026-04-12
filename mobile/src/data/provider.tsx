@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { usePactAuth } from "../auth/PactAuthProvider";
 import { createApiAdapter } from "./api";
@@ -33,6 +33,8 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 const sortCommitments = (commitments: CommitmentDto[]): CommitmentDto[] =>
   [...commitments].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+
+const WALLET_REFRESH_INTERVAL_MS = 15_000;
 
 const mergePeople = (
   session: CurrentUserContext,
@@ -86,7 +88,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [circles, setCircles] = useState<CircleDto[]>([]);
   const [commitments, setCommitments] = useState<CommitmentDto[]>([]);
 
-  const loadState = async (): Promise<void> => {
+  const refreshWallet = useCallback(async (): Promise<void> => {
+    const walletResponse = await adapter.wallet.getWallet();
+    setWallet(walletResponse);
+  }, [adapter]);
+
+  const loadState = useCallback(async (): Promise<void> => {
     setError(null);
     setIsLoading(true);
 
@@ -109,7 +116,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [adapter]);
 
   useEffect(() => {
     if (isAuthLoading) {
@@ -128,7 +135,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
 
     void loadState();
-  }, [adapter, isAuthLoading, isSignedIn]);
+  }, [isAuthLoading, isSignedIn, loadState]);
+
+  useEffect(() => {
+    if (isAuthLoading || !isSignedIn) {
+      return undefined;
+    }
+
+    const interval = setInterval(() => {
+      void refreshWallet().catch((walletError) => {
+        if (!wallet) {
+          setError(walletError instanceof Error ? walletError.message : "Could not load wallet balance");
+        }
+      });
+    }, WALLET_REFRESH_INTERVAL_MS);
+
+    return () => clearInterval(interval);
+  }, [isAuthLoading, isSignedIn, refreshWallet, wallet]);
 
   const ensureCurrentUser = (): UserDto => {
     if (!currentUser) {

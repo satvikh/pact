@@ -3,6 +3,14 @@ import type { CommitmentDto, UserDto } from "./contracts";
 
 export const formatCurrency = (amount: number): string => `$${amount.toFixed(2)}`;
 
+export const formatSolBalance = (amount: number | null): string => {
+  if (amount === null) {
+    return "SOL unavailable";
+  }
+
+  return `${amount.toFixed(4)} SOL`;
+};
+
 export const formatWalletAddress = (publicKey: string): string =>
   publicKey.length <= 10 ? publicKey : `${publicKey.slice(0, 4)}...${publicKey.slice(-4)}`;
 

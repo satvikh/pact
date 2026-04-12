@@ -23,11 +23,10 @@ export type AuthenticatedAppUser = {
   createdAt: string;
   wallet: {
     publicKey: string;
-    demoTokenBalance: number;
-    tokenSymbol: string;
-    tokenMintAddress: string;
+    solBalance: number | null;
+    solUsdPrice: number;
+    solUsdValue: number | null;
     environment: string;
-    escrowMode: string;
   };
 };
 

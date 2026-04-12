@@ -16,14 +16,14 @@ export const createWalletForUser = async (userId: string): Promise<DbWallet> => 
 
 export const getWalletBalance = async (publicKey: string): Promise<WalletBalance> => {
   const walletPublicKey = parseSolanaPublicKey(publicKey);
-  const balance = await chainService.getUserTokenBalance(walletPublicKey.toBase58());
+  const walletAddress = walletPublicKey.toBase58();
+  const solBalance = await chainService.getUserSolBalance(walletAddress);
 
   return {
-    publicKey: walletPublicKey.toBase58(),
-    demoTokenBalance: balance.amount,
-    tokenSymbol: balance.tokenSymbol,
-    tokenMintAddress: balance.tokenMintAddress,
-    environment: balance.environment,
-    escrowMode: balance.escrowMode,
+    publicKey: walletAddress,
+    solBalance: solBalance.amount,
+    solUsdPrice: solBalance.usdPrice,
+    solUsdValue: solBalance.usdValue,
+    environment: solBalance.environment,
   };
 };

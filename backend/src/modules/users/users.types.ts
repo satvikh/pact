@@ -10,11 +10,10 @@ export type UserDto = {
 
 export type WalletDto = {
   publicKey: string;
-  demoTokenBalance?: number;
-  tokenSymbol?: string;
-  tokenMintAddress?: string;
+  solBalance?: number | null;
+  solUsdPrice?: number;
+  solUsdValue?: number | null;
   environment?: string;
-  escrowMode?: string;
 };
 
 export type DbUser = {

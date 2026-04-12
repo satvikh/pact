@@ -59,13 +59,12 @@ const makeDependencies = () => {
     wallets.push(wallet);
     return wallet;
   };
-  const getUserTokenBalance = async (walletAddress: string) => ({
+  const getUserSolBalance = async (walletAddress: string) => ({
     walletAddress,
-    amount: 42,
-    tokenSymbol: "DEMO_USDC" as const,
-    tokenMintAddress: "DEMO_USDC_MOCK_MINT",
+    amount: 0.25,
+    usdPrice: 150,
+    usdValue: 37.5,
     environment: "devnet" as const,
-    escrowMode: "mocked" as const,
   });
 
   return {
@@ -76,7 +75,7 @@ const makeDependencies = () => {
       attachAuth0SubToUser,
       findWalletByUserId,
       createWalletForUser,
-      getUserTokenBalance,
+      getUserSolBalance,
     },
     users,
     wallets,

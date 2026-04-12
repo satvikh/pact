@@ -5,7 +5,7 @@ import {
   mintTo,
   transfer,
 } from "@solana/spl-token";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -37,6 +37,7 @@ import type {
 
 const DEMO_TOKEN_DECIMALS = 6;
 const PLACEHOLDER_MINT = "DEMO_USDC_MOCK_MINT";
+const SOL_USD_PRICE = 150;
 
 const config: ChainConfig = {
   environment: env.SOLANA_ENVIRONMENT,
@@ -163,6 +164,31 @@ export class DemoChainService implements ChainService {
 
   async getUserTokenBalance(walletAddress: string): Promise<TokenBalance> {
     return this.ensureUserTokenAccount(walletAddress);
+  }
+
+  async getUserSolBalance(walletAddress: string) {
+    const owner = parseSolanaPublicKey(walletAddress);
+
+    try {
+      const lamports = await solanaConnection.getBalance(owner, "confirmed");
+      const amount = lamports / LAMPORTS_PER_SOL;
+
+      return {
+        walletAddress,
+        amount,
+        usdPrice: SOL_USD_PRICE,
+        usdValue: amount * SOL_USD_PRICE,
+        environment: env.SOLANA_ENVIRONMENT,
+      };
+    } catch {
+      return {
+        walletAddress,
+        amount: null,
+        usdPrice: SOL_USD_PRICE,
+        usdValue: null,
+        environment: env.SOLANA_ENVIRONMENT,
+      };
+    }
   }
 
   async fundDemoWallet(walletAddress: string, amount: number): Promise<TokenBalance> {

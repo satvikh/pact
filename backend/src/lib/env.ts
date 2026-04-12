@@ -36,7 +36,7 @@ const envSchema = z.object({
   }
 
   if (
-    value.NODE_ENV !== "test" &&
+    value.NODE_ENV === "production" &&
     (value.AUTH0_ISSUER_BASE_URL === defaultAuth0Issuer ||
       value.AUTH0_AUDIENCE === defaultAuth0Audience)
   ) {
