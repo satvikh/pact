@@ -2,7 +2,6 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 
 import { usePactAuth } from "../auth/PactAuthProvider";
 import { createApiAdapter } from "./api";
-import { mobileContractDefaults } from "./config";
 import type {
   CircleDto,
   CircleInviteDto,
@@ -200,9 +199,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       circleId: form.circleId,
       description: form.description.trim() || null,
       stakeAmount: Number(form.stakeAmount),
-      tokenSymbol: mobileContractDefaults.tokenSymbol,
-      tokenMintAddress: mobileContractDefaults.tokenMintAddress,
-      environment: mobileContractDefaults.environment,
       deadline: new Date(
         Date.now() + form.deadlineDays * 24 * 60 * 60 * 1000,
       ).toISOString(),

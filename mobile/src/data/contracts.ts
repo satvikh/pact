@@ -170,9 +170,9 @@ export type CreateCommitmentInput = {
   title: string;
   description?: string | null;
   stakeAmount: number;
-  tokenSymbol: string;
-  tokenMintAddress: string;
-  environment: CommitmentEnvironment;
+  tokenSymbol?: string;
+  tokenMintAddress?: string;
+  environment?: CommitmentEnvironment;
   deadline: string;
   proofType: ProofType;
   validatorIds?: string[];
