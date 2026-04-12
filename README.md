@@ -6,6 +6,8 @@ Pact is a social accountability app for commitments with real stakes. A user cre
 pact, names trusted validators, submits proof when the work is done, and the group votes
 on whether the commitment was kept.
 
+Stakes and escrow are done with Solana.
+
 ## What It Does
 
 - Create commitments with a title, deadline, stake amount, and private validator group.
