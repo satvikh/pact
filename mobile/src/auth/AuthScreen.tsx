@@ -1,10 +1,15 @@
 import React from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
+import { NoticeCard } from "../components/ui/primitives";
 import { OB, TYPO } from "../theme/obsidian";
 import { usePactAuth } from "./PactAuthProvider";
 
-export const AuthScreen = () => {
+export const AuthScreen = ({
+  authError,
+}: {
+  authError?: { title: string; body: string } | null;
+}) => {
   const { currentUser, error, isConfigured, isLoading, login } = usePactAuth();
 
   if (isLoading) {
@@ -48,9 +53,15 @@ export const AuthScreen = () => {
         <Text style={[TYPO.label, { color: OB.accent, marginBottom: 12 }]}>AUTH0 SIGN-IN</Text>
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Log in to open your Pact account</Text>
         <Text style={[TYPO.body, { marginBottom: 28 }]}>
-          Auth0 handles sign-in and sessions. Once you’re authenticated, Pact loads your
-          profile and wallet from the backend.
+          Pact uses Auth0 Universal Login. When you continue, Auth0 opens the hosted sign-in
+          screen where users enter their email and password securely.
         </Text>
+
+        {authError ? (
+          <View style={{ marginBottom: 20 }}>
+            <NoticeCard title={authError.title} body={authError.body} />
+          </View>
+        ) : null}
 
         <View
           style={{
@@ -66,7 +77,7 @@ export const AuthScreen = () => {
           <Text style={[TYPO.label, { marginBottom: 2 }]}>CURRENT STATUS</Text>
           <Text style={TYPO.body}>
             {isConfigured
-              ? "Ready to authenticate with Auth0."
+              ? "Ready to open the hosted Auth0 email/password login."
               : "Missing Auth0 or API env vars. Add the values in mobile/.env before signing in."}
           </Text>
           {currentUser ? (
@@ -97,7 +108,7 @@ export const AuthScreen = () => {
               },
             ]}
           >
-            CONTINUE WITH AUTH0
+            CONTINUE TO SECURE SIGN-IN
           </Text>
         </Pressable>
       </View>
