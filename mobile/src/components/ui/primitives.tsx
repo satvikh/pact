@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from "react";
-import { View, Text, Pressable, Animated, Easing } from "react-native";
+import { View, Text, Pressable, Animated, Easing, TextInput } from "react-native";
 import { OB, TYPO, FONT_DISPLAY, FONT_MONO } from "../../theme/obsidian";
 
 export function FadeUp({ delay = 0, children, distance = 15 }: { delay?: number; children: React.ReactNode; distance?: number }) {
@@ -114,17 +114,28 @@ export function ProgressBar({ fill }: { fill: number }) {
   );
 }
 
-export function CTA({ label, onPress, variant = "primary" }: { label: string; onPress?: () => void; variant?: "primary" | "secondary" | "danger" }) {
+export function CTA({
+  label,
+  onPress,
+  variant = "primary",
+  disabled = false,
+}: {
+  label: string;
+  onPress?: () => void;
+  variant?: "primary" | "secondary" | "danger";
+  disabled?: boolean;
+}) {
   const isPrimary = variant === "primary";
   const isDanger = variant === "danger";
   
   return (
-    <BouncyPressable onPress={onPress}>
+    <BouncyPressable onPress={onPress} disabled={disabled}>
       <View style={{
         backgroundColor: isPrimary ? OB.accent : isDanger ? "transparent" : OB.surface,
         borderWidth: 1, borderColor: isPrimary ? OB.accent : isDanger ? OB.danger : OB.borderBright,
         borderRadius: 8, paddingVertical: 18, alignItems: "center",
         shadowColor: isPrimary ? OB.accent : "transparent", shadowOpacity: isPrimary ? 0.3 : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 6 },
+        opacity: disabled ? 0.45 : 1,
       }}>
         <Text style={{ fontFamily: FONT_DISPLAY, fontSize: 14, fontWeight: "700", color: isPrimary ? "#000000" : isDanger ? OB.danger : OB.textPrimary, letterSpacing: 0.5 }}>
           {label}
@@ -180,6 +191,104 @@ export function RuleBox({ text, icon = "::" }: { text: string; icon?: string }) 
     }}>
       <Text style={{ fontFamily: FONT_MONO, fontSize: 12, color: OB.accent, fontWeight: "700", marginTop: 2 }}>{icon}</Text>
       <Text style={[TYPO.body, { color: OB.textSecondary, flex: 1 }]}>{text}</Text>
+    </View>
+  );
+}
+
+export function InputField({
+  value,
+  onChangeText,
+  placeholder,
+  multiline = false,
+  keyboardType,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  keyboardType?: "default" | "numeric" | "email-address" | "url";
+}) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      placeholderTextColor={OB.textMuted}
+      keyboardType={keyboardType}
+      multiline={multiline}
+      style={{
+        backgroundColor: OB.surface,
+        borderWidth: 1,
+        borderColor: OB.borderBright,
+        borderRadius: 8,
+        paddingHorizontal: 18,
+        paddingVertical: multiline ? 18 : 16,
+        minHeight: multiline ? 120 : undefined,
+        color: OB.textPrimary,
+        fontFamily: FONT_MONO,
+        fontSize: 12,
+        lineHeight: 18,
+        textAlignVertical: multiline ? "top" : "center",
+      }}
+    />
+  );
+}
+
+export function ChoiceChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <BouncyPressable onPress={onPress}>
+      <View
+        style={{
+          backgroundColor: selected ? OB.accentDim : OB.surface,
+          borderWidth: 1,
+          borderColor: selected ? OB.accent : OB.borderBright,
+          borderRadius: 999,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+        }}
+      >
+        <Text
+          style={[
+            TYPO.label,
+            {
+              color: selected ? OB.accent : OB.textSecondary,
+            },
+          ]}
+        >
+          {label}
+        </Text>
+      </View>
+    </BouncyPressable>
+  );
+}
+
+export function NoticeCard({
+  title,
+  body,
+}: {
+  title: string;
+  body: string;
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: OB.surface,
+        borderWidth: 1,
+        borderColor: OB.borderBright,
+        borderRadius: 12,
+        padding: 20,
+      }}
+    >
+      <Text style={[TYPO.h3, { marginBottom: 8 }]}>{title}</Text>
+      <Text style={TYPO.body}>{body}</Text>
     </View>
   );
 }
