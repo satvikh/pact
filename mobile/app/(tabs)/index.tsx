@@ -9,6 +9,7 @@ import {
   countApprovals,
   formatCurrency,
   formatDeadline,
+  formatTokenBalance,
   formatWalletAddress,
   getAvatarLetter,
   getCommitmentStatusPresentation,
@@ -33,6 +34,10 @@ export default function HomeScreen() {
           )
           .reduce((sum, commitment) => sum + commitment.stakeAmount, 0)
       : 0;
+  const liveWalletBalance = wallet
+    ? formatTokenBalance(wallet.demoTokenBalance, wallet.tokenSymbol)
+    : "loading";
+
   const renderCommitmentCard = (commitment: (typeof commitments)[number]) => {
     const status = getCommitmentStatusPresentation(commitment.status);
     const approvals = countApprovals(commitment);
@@ -72,12 +77,17 @@ export default function HomeScreen() {
           <View style={{
             flexDirection: "row", alignItems: "center", gap: 12,
             backgroundColor: OB.surface, borderWidth: 1, borderColor: OB.borderBright,
-            borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10,
+            borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10,
           }}>
             <WalletDot />
-            <Text style={[TYPO.small, { color: OB.textSecondary, letterSpacing: 1.5, marginTop: Platform.OS === 'ios' ? 2 : 0 }]}>
-              {wallet ? formatWalletAddress(wallet.publicKey) : "loading"}
-            </Text>
+            <View style={{ alignItems: "flex-end", gap: 2 }}>
+              <Text style={[TYPO.dataMd, { color: OB.accent, fontSize: 12 }]}>
+                {liveWalletBalance}
+              </Text>
+              <Text style={[TYPO.small, { color: OB.textSecondary, letterSpacing: 1.5, marginTop: Platform.OS === 'ios' ? 2 : 0 }]}>
+                {wallet ? formatWalletAddress(wallet.publicKey) : "loading"}
+              </Text>
+            </View>
           </View>
         </View>
       </FadeUp>
@@ -94,8 +104,11 @@ export default function HomeScreen() {
           <Text style={TYPO.dataXl}>{formatCurrency(totalEscrowed)}</Text>
           
           <View style={{ position: "absolute", bottom: 32, right: 32, alignItems: "flex-end" }}>
-            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>NETWORK</Text>
-            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>LIVE API</Text>
+            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>WALLET BALANCE</Text>
+            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>{liveWalletBalance}</Text>
+            <Text style={[TYPO.small, { color: OB.textMuted, marginTop: 6, textTransform: "uppercase" }]}>
+              {wallet ? `${wallet.environment} - ${wallet.escrowMode}` : "live api"}
+            </Text>
           </View>
         </View>
       </FadeUp>

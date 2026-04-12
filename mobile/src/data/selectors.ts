@@ -3,6 +3,15 @@ import type { CommitmentDto, UserDto } from "./contracts";
 
 export const formatCurrency = (amount: number): string => `$${amount.toFixed(2)}`;
 
+export const formatTokenBalance = (amount: number, tokenSymbol: string): string => {
+  const formattedAmount = new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: amount > 0 && amount < 1 ? 2 : 0,
+  }).format(amount);
+
+  return `${formattedAmount} ${tokenSymbol}`;
+};
+
 export const formatWalletAddress = (publicKey: string): string =>
   publicKey.length <= 10 ? publicKey : `${publicKey.slice(0, 4)}...${publicKey.slice(-4)}`;
 

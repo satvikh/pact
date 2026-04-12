@@ -15,22 +15,21 @@ type ResolverDependencies = {
   attachAuth0SubToUser: typeof attachAuth0SubToUser;
   findWalletByUserId: typeof findWalletByUserId;
   createWalletForUser: typeof createWalletForUser;
-  getUserTokenBalance: typeof chainService.getUserTokenBalance;
+  getUserSolBalance: typeof chainService.getUserSolBalance;
 };
 
 const toWalletDto = async (
   wallet: DbWallet,
   deps: ResolverDependencies,
 ): Promise<Required<WalletDto>> => {
-  const balance = await deps.getUserTokenBalance.call(chainService, wallet.public_key);
+  const solBalance = await deps.getUserSolBalance.call(chainService, wallet.public_key);
 
   return {
     publicKey: wallet.public_key,
-    demoTokenBalance: balance.amount,
-    tokenSymbol: balance.tokenSymbol,
-    tokenMintAddress: balance.tokenMintAddress,
-    environment: balance.environment,
-    escrowMode: balance.escrowMode,
+    solBalance: solBalance.amount,
+    solUsdPrice: solBalance.usdPrice,
+    solUsdValue: solBalance.usdValue,
+    environment: solBalance.environment,
   };
 };
 
@@ -86,7 +85,7 @@ export const resolveAuthenticatedUser = createAuthenticatedUserResolver({
   attachAuth0SubToUser,
   findWalletByUserId,
   createWalletForUser,
-  getUserTokenBalance: chainService.getUserTokenBalance,
+  getUserSolBalance: chainService.getUserSolBalance,
 });
 
 export const toAuthMeResponse = (currentUser: AuthenticatedAppUser): AuthMeResponse => ({
