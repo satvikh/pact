@@ -39,6 +39,56 @@ create unique index if not exists circle_invite_acceptances_invite_id_user_id_id
 create index if not exists circle_invite_acceptances_circle_id_idx
   on public.circle_invite_acceptances (circle_id, accepted_at desc);
 
+do $$
+declare
+  legacy_commitment record;
+  legacy_circle_id uuid;
+begin
+  for legacy_commitment in
+    select *
+    from public.commitments
+    where circle_id is null
+  loop
+    insert into public.circles (
+      creator_user_id,
+      title,
+      description,
+      stake_amount,
+      deadline,
+      status,
+      resolution_mode,
+      chain_sync_status,
+      chain_sync_error
+    )
+    values (
+      legacy_commitment.creator_id,
+      'Legacy: ' || legacy_commitment.title,
+      'Auto-created circle for a pact that existed before circle-scoped pacts.',
+      legacy_commitment.stake_amount,
+      legacy_commitment.deadline,
+      'funding',
+      'vote',
+      'failed',
+      'Legacy circle created by migration; create a new circle for wallet-backed pacts.'
+    )
+    returning id into legacy_circle_id;
+
+    insert into public.circle_members (circle_id, user_id, role)
+    values (legacy_circle_id, legacy_commitment.creator_id, 'creator')
+    on conflict (circle_id, user_id) do nothing;
+
+    insert into public.circle_members (circle_id, user_id, role)
+    select legacy_circle_id, validator_id, 'validator'
+    from public.commitment_validators
+    where commitment_id = legacy_commitment.id
+    on conflict (circle_id, user_id) do nothing;
+
+    update public.commitments
+    set circle_id = legacy_circle_id
+    where id = legacy_commitment.id;
+  end loop;
+end $$;
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'proof-evidence',
