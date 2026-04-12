@@ -199,9 +199,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       circleId: form.circleId,
       description: form.description.trim() || null,
       stakeAmount: Number(form.stakeAmount),
-      deadline: new Date(
-        Date.now() + form.deadlineDays * 24 * 60 * 60 * 1000,
-      ).toISOString(),
+      deadline: form.deadline,
       proofType: "screenshot",
       validatorIds: form.validatorIds.length > 0 ? form.validatorIds : undefined,
       lockStake: true,

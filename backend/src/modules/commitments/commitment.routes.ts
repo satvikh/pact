@@ -27,6 +27,7 @@ import {
   type UploadProofImageBody,
   type UploadProofImageResponse,
 } from "./commitment.types.js";
+import { PROOF_IMAGE_UPLOAD_BODY_LIMIT_BYTES } from "./proof-storage.service.js";
 
 const validationError = (error: unknown) =>
   toErrorResponse(badRequest("Request validation failed", error));
@@ -92,7 +93,7 @@ export const registerCommitmentRoutes = async (app: FastifyInstance) => {
     Reply: UploadProofImageResponse | ErrorResponse;
   }>(
     "/commitments/:id/proof-image",
-    { preHandler: app.authenticate },
+    { preHandler: app.authenticate, bodyLimit: PROOF_IMAGE_UPLOAD_BODY_LIMIT_BYTES },
     async (request, reply) => {
       const parsedParams = commitmentIdParamsSchema.safeParse(request.params);
       const parsedBody = uploadProofImageBodySchema.safeParse(request.body);

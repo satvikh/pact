@@ -5,6 +5,8 @@ import { badRequest, internal } from "../../lib/errors.js";
 import { supabase } from "../../lib/supabase.js";
 
 const MAX_PROOF_IMAGE_BYTES = 5 * 1024 * 1024;
+export const PROOF_IMAGE_UPLOAD_BODY_LIMIT_BYTES =
+  Math.ceil((MAX_PROOF_IMAGE_BYTES * 4) / 3) + 1024 * 16;
 const dataImagePattern = /^data:(image\/(?:jpeg|png|webp|heic));base64,([a-z0-9+/=\s]+)$/i;
 
 const extensionByContentType: Record<string, string> = {

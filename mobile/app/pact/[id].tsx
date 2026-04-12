@@ -31,9 +31,7 @@ import {
 export default function DetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { currentUser, getCommitment, resolveCommitment, updateCommitmentDetails } = useAppData();
-  const [resolveError, setResolveError] = useState<string | null>(null);
-  const [isResolving, setIsResolving] = useState(false);
+  const { currentUser, getCommitment, updateCommitmentDetails } = useAppData();
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -41,6 +39,9 @@ export default function DetailScreen() {
   const [editError, setEditError] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const commitment = typeof id === "string" ? getCommitment(id) : undefined;
+  const goBackToPacts = () => {
+    router.replace("/(tabs)" as any);
+  };
 
   if (!commitment) {
     return (
@@ -48,7 +49,7 @@ export default function DetailScreen() {
         style={{ flex: 1, backgroundColor: OB.bg }}
         contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
       >
-        <BackRow label="PACTS" onBack={() => router.back()} />
+        <BackRow label="PACTS" onBack={goBackToPacts} />
         <NoticeCard title="Commitment not found" body="This Pact could not be loaded from the current data source." />
       </ScrollView>
     );
@@ -61,9 +62,6 @@ export default function DetailScreen() {
   const allowSubmitProof = canSubmitProof(commitment, viewerId);
   const allowVote = canVoteOnCommitment(commitment, viewerId);
   const allowEdit = canEditCommitment(commitment, viewerId);
-  const canResolve =
-    commitment.creatorId === viewerId && commitment.status === "awaiting_votes";
-
   const startEditing = () => {
     setEditError(null);
     setEditTitle(commitment.title);
@@ -75,18 +73,6 @@ export default function DetailScreen() {
   const cancelEditing = () => {
     setEditError(null);
     setIsEditing(false);
-  };
-
-  const handleResolve = async () => {
-    setResolveError(null);
-    setIsResolving(true);
-    try {
-      await resolveCommitment(commitment.id);
-    } catch (error) {
-      setResolveError(error instanceof Error ? error.message : "Could not resolve commitment");
-    } finally {
-      setIsResolving(false);
-    }
   };
 
   const handleSaveEdit = async () => {
@@ -122,7 +108,7 @@ export default function DetailScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
       <FadeUp delay={0}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
-          <BackRow label="PACTS" onBack={() => router.back()} />
+          <BackRow label="PACTS" onBack={goBackToPacts} />
           <Pill label={status.label} variant={status.variant} />
         </View>
         <Text style={[TYPO.h1, { marginBottom: 20, lineHeight: 36 }]}>{commitment.title}</Text>
@@ -241,21 +227,6 @@ export default function DetailScreen() {
         {allowVote ? (
           <View style={{ marginTop: allowSubmitProof ? 16 : 0 }}>
             <CTA label="REVIEW PROOF" variant="secondary" onPress={() => router.push(`/pact/${id}/vote`)} />
-          </View>
-        ) : null}
-        {canResolve ? (
-          <View style={{ marginTop: allowSubmitProof || allowVote ? 16 : 0 }}>
-            <CTA
-              label="RUN RESOLUTION CHECK"
-              variant="secondary"
-              onPress={handleResolve}
-              disabled={isResolving}
-            />
-          </View>
-        ) : null}
-        {resolveError ? (
-          <View style={{ marginTop: 16 }}>
-            <NoticeCard title="Could not resolve commitment" body={resolveError} />
           </View>
         ) : null}
         <View style={{ marginTop: 32, gap: 12 }}>

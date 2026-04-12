@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Image, View, Text, ScrollView } from "react-native";
-import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { OB, TYPO } from "../../../src/theme/obsidian";
@@ -16,6 +15,21 @@ import {
 import { useAppData } from "../../../src/data/provider";
 import { canSubmitProof, formatCurrency } from "../../../src/data/selectors";
 
+const supportedImageMimeTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/heic"]);
+
+const normalizeImageMimeType = (mimeType?: string | null) => {
+  if (!mimeType) {
+    return "image/jpeg";
+  }
+
+  const normalized = mimeType.toLowerCase();
+  if (normalized === "image/jpg") {
+    return "image/jpeg";
+  }
+
+  return supportedImageMimeTypes.has(normalized) ? normalized : null;
+};
+
 export default function ProofScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
@@ -24,11 +38,17 @@ export default function ProofScreen() {
   const [imageUrl, setImageUrl] = useState("");
   const [selectedDataUrl, setSelectedDataUrl] = useState<string | null>(null);
   const [previewUri, setPreviewUri] = useState("");
-  const [note, setNote] = useState(
-    "Shipped the core screens, wired the provider, and verified the state transitions.",
-  );
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const goBackToPact = () => {
+    if (typeof id === "string") {
+      router.replace(`/pact/${id}`);
+      return;
+    }
+
+    router.replace("/(tabs)" as any);
+  };
 
   if (!commitment || !currentUser) {
     return (
@@ -36,7 +56,7 @@ export default function ProofScreen() {
         style={{ flex: 1, backgroundColor: OB.bg }}
         contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
       >
-        <BackRow label="BACK" onBack={() => router.back()} />
+        <BackRow label="BACK" onBack={goBackToPact} />
         <NoticeCard title="Commitment unavailable" body="This proof flow is only available for loaded commitments." />
       </ScrollView>
     );
@@ -55,7 +75,8 @@ export default function ProofScreen() {
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
+      allowsEditing: false,
+      base64: true,
       quality: 0.82,
     });
 
@@ -64,12 +85,18 @@ export default function ProofScreen() {
     }
 
     const asset = result.assets[0];
-    const base64 = await FileSystem.readAsStringAsync(asset.uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    const mimeType = asset.mimeType ?? "image/jpeg";
+    const mimeType = normalizeImageMimeType(asset.mimeType);
+    if (!mimeType) {
+      setError("Choose a JPEG, PNG, WebP, or HEIC image.");
+      return;
+    }
 
-    setSelectedDataUrl(`data:${mimeType};base64,${base64}`);
+    if (!asset.base64) {
+      setError("Could not read that image. Try choosing a smaller JPEG or PNG.");
+      return;
+    }
+
+    setSelectedDataUrl(`data:${mimeType};base64,${asset.base64}`);
     setPreviewUri(asset.uri);
     setImageUrl("");
   };
@@ -99,7 +126,7 @@ export default function ProofScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
       <FadeUp delay={0}>
-        <BackRow label="BACK" onBack={() => router.back()} />
+        <BackRow label="BACK" onBack={goBackToPact} />
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Submit Proof</Text>
         <Text style={[TYPO.body, { marginBottom: 40 }]}>{commitment.title} · {formatCurrency(commitment.stakeAmount)} at stake</Text>
       </FadeUp>

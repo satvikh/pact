@@ -21,6 +21,14 @@ export default function VoteScreen() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const commitment = typeof id === "string" ? getCommitment(id) : undefined;
+  const goBackToPact = () => {
+    if (typeof id === "string") {
+      router.replace(`/pact/${id}`);
+      return;
+    }
+
+    router.replace("/(tabs)" as any);
+  };
 
   if (!commitment || !currentUser) {
     return (
@@ -28,7 +36,7 @@ export default function VoteScreen() {
         style={{ flex: 1, backgroundColor: OB.bg }}
         contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
       >
-        <BackRow label="BACK" onBack={() => router.back()} />
+        <BackRow label="BACK" onBack={goBackToPact} />
         <NoticeCard title="Voting unavailable" body="This commitment is not loaded in the current app state." />
       </ScrollView>
     );
@@ -53,7 +61,7 @@ export default function VoteScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
       <FadeUp delay={0}>
-        <BackRow label="BACK" onBack={() => router.back()} />
+        <BackRow label="BACK" onBack={goBackToPact} />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <Text style={TYPO.h1}>Review Proof</Text>
           <Pill label={status.label} variant={status.variant} />
