@@ -5,7 +5,14 @@ import {
   mintTo,
   transfer,
 } from "@solana/spl-token";
-import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import {
+  Keypair,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  sendAndConfirmTransaction,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -29,6 +36,8 @@ import type {
   ChainConfig,
   ChainHealth,
   ChainService,
+  CircleChainRecord,
+  CreateCircleOnChainParams,
   EscrowActionParams,
   EscrowStatus,
   LockStakeParams,
@@ -60,6 +69,7 @@ const toBalance = (record: DemoBalanceRecord, walletAddress: string): TokenBalan
 const toEscrowStatus = (record: DemoEscrowRecord): EscrowStatus => ({
   reference: record.id,
   commitmentId: record.commitment_id,
+  circleId: record.circle_id,
   status: record.status,
   amount: Number(record.amount),
   tokenSymbol: env.TOKEN_SYMBOL,
@@ -103,6 +113,12 @@ const getServerKeypair = (): Keypair => {
 };
 
 const isSplTokenMode = (): boolean => env.ESCROW_MODE === "spl_token";
+
+const mockedCircleAddress = (circleId: string): string =>
+  `mock-circle-${circleId}`;
+
+const mockedCircleVaultAddress = (circleId: string): string =>
+  `mock-vault-${circleId}`;
 
 export class DemoChainService implements ChainService {
   getConfig(): ChainConfig {
@@ -259,6 +275,52 @@ export class DemoChainService implements ChainService {
     return toBalance(funded, walletAddress);
   }
 
+  async createCircleRecord(params: CreateCircleOnChainParams): Promise<CircleChainRecord> {
+    if (!isSplTokenMode()) {
+      return {
+        circleId: params.circleId,
+        circleAddress: mockedCircleAddress(params.circleId),
+        vaultAddress: mockedCircleVaultAddress(params.circleId),
+        environment: env.SOLANA_ENVIRONMENT,
+        mode: env.ESCROW_MODE,
+      };
+    }
+
+    parseSolanaPublicKey(params.creatorWalletAddress);
+    const payer = getServerKeypair();
+    const circleAccount = Keypair.generate();
+    const rentLamports = await solanaConnection.getMinimumBalanceForRentExemption(0);
+    const transaction = new Transaction().add(
+      SystemProgram.createAccount({
+        fromPubkey: payer.publicKey,
+        newAccountPubkey: circleAccount.publicKey,
+        lamports: rentLamports,
+        space: 0,
+        programId: SystemProgram.programId,
+      }),
+    );
+
+    await sendAndConfirmTransaction(solanaConnection, transaction, [payer, circleAccount], {
+      commitment: "confirmed",
+    });
+
+    const mint = getMintPublicKey();
+    const vaultTokenAccount = await getOrCreateAssociatedTokenAccount(
+      solanaConnection,
+      payer,
+      mint,
+      payer.publicKey,
+    );
+
+    return {
+      circleId: params.circleId,
+      circleAddress: circleAccount.publicKey.toBase58(),
+      vaultAddress: vaultTokenAccount.address.toBase58(),
+      environment: env.SOLANA_ENVIRONMENT,
+      mode: env.ESCROW_MODE,
+    };
+  }
+
   async lockStake(params: LockStakeParams): Promise<EscrowStatus> {
     if (isSplTokenMode()) {
       return this.lockSplTokenStake(params);
@@ -290,6 +352,7 @@ export class DemoChainService implements ChainService {
 
     const escrow = await createDemoEscrow({
       commitmentId: params.commitmentId,
+      circleId: params.circleId,
       walletAddress: params.walletAddress,
       amount: params.amount,
       tokenSymbol: env.TOKEN_SYMBOL,
@@ -420,6 +483,7 @@ export class DemoChainService implements ChainService {
 
     const escrow = await createDemoEscrow({
       commitmentId: params.commitmentId,
+      circleId: params.circleId,
       walletAddress: params.walletAddress,
       amount: params.amount,
       tokenSymbol: env.TOKEN_SYMBOL,

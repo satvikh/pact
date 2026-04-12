@@ -56,6 +56,27 @@ export const findCircleInviteByCode = async (
   return data as DbCircleInvite | null;
 };
 
+export const findPendingCircleInvite = async (input: {
+  circleId: string;
+  role: InvitedCircleRole;
+}): Promise<DbCircleInvite | null> => {
+  const { data, error } = await supabase
+    .from("circle_invites")
+    .select(inviteColumns)
+    .eq("circle_id", input.circleId)
+    .eq("role", input.role)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbCircleInvite | null;
+};
+
 export const findCircleInvitePreviewByCode = async (
   inviteCode: string,
 ): Promise<CircleInviteWithPreview | null> => {
@@ -94,4 +115,3 @@ export const acceptCircleInvite = async (
 
   return data as DbCircleInvite | null;
 };
-

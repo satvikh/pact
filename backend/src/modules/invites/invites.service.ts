@@ -7,8 +7,8 @@ import {
 import { findCircleById } from "../circles/circles.repo.js";
 import { findUsersByIds } from "../users/users.repo.js";
 import {
-  acceptCircleInvite,
   createCircleInvite,
+  findPendingCircleInvite,
   findCircleInvitePreviewByCode,
   type CircleInviteWithPreview,
 } from "./invites.repo.js";
@@ -22,7 +22,7 @@ import type {
 const INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const INVITE_CODE_LENGTH = 4;
 const INVITE_CODE_MAX_ATTEMPTS = 5;
-const MAX_CIRCLE_MEMBERS = 4;
+const MAX_CIRCLE_MEMBERS = 24;
 
 const generateInviteCode = () => {
   let code = "";
@@ -86,6 +86,7 @@ const toInvitePreview = (invite: CircleInviteWithPreview): GetCircleInviteRespon
 export const createInviteForCircle = async (
   circleId: string,
   input: CreateCircleInviteBody,
+  inviterUserId: string,
 ): Promise<CreateCircleInviteResponse> => {
   const circle = await findCircleById(circleId);
 
@@ -93,20 +94,28 @@ export const createInviteForCircle = async (
     throw notFound("Circle not found", { circleId });
   }
 
-  await assertUsersExist([input.inviterUserId]);
+  await assertUsersExist([inviterUserId]);
 
   const inviterMembership = await findCircleMemberByCircleIdAndUserId(
     circleId,
-    input.inviterUserId,
+    inviterUserId,
   );
-  const inviterIsCreator =
-    circle.creator_user_id === input.inviterUserId || inviterMembership?.role === "creator";
+  const inviterIsMember = circle.creator_user_id === inviterUserId || Boolean(inviterMembership);
 
-  if (!inviterIsCreator) {
-    throw forbidden("Only the circle creator can create invites", { circleId });
+  if (!inviterIsMember) {
+    throw forbidden("Only circle members can create invites", { circleId });
   }
 
   await assertCircleHasRoom(circleId);
+
+  const existingInvite = await findPendingCircleInvite({ circleId, role: input.role });
+  if (existingInvite) {
+    return {
+      inviteId: existingInvite.id,
+      inviteCode: existingInvite.invite_code,
+      shareLink: `pact://invite/${existingInvite.invite_code}`,
+    };
+  }
 
   for (let attempt = 1; attempt <= INVITE_CODE_MAX_ATTEMPTS; attempt += 1) {
     const inviteCode = generateInviteCode();
@@ -114,7 +123,7 @@ export const createInviteForCircle = async (
     try {
       const invite = await createCircleInvite({
         circleId,
-        inviterUserId: input.inviterUserId,
+        inviterUserId,
         inviteCode,
         role: input.role,
       });
@@ -164,10 +173,6 @@ export const acceptInvite = async (
     throw notFound("Invite not found", { inviteCode });
   }
 
-  if (invite.status !== "pending") {
-    throw conflict("Invite has already been accepted", { inviteCode });
-  }
-
   if (invite.inviter_user_id === userId) {
     throw badRequest("Inviter cannot accept their own invite", { inviteCode, userId });
   }
@@ -184,12 +189,6 @@ export const acceptInvite = async (
   }
 
   await assertCircleHasRoom(invite.circle_id);
-
-  const acceptedInvite = await acceptCircleInvite(invite.id, userId);
-
-  if (!acceptedInvite) {
-    throw conflict("Invite has already been accepted", { inviteCode });
-  }
 
   try {
     await createCircleMember({
@@ -216,4 +215,3 @@ export const acceptInvite = async (
     role: invite.role,
   };
 };
-

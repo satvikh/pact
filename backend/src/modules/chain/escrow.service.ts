@@ -2,6 +2,7 @@ import { supabase } from "../../lib/supabase.js";
 
 export type DemoEscrowRecord = {
   id: string;
+  circle_id: string | null;
   commitment_id: string;
   wallet_address: string;
   amount: number | string;
@@ -15,10 +16,11 @@ export type DemoEscrowRecord = {
 };
 
 const escrowColumns =
-  "id,commitment_id,wallet_address,amount,token_symbol,token_mint_address,environment,mode,status,created_at,updated_at";
+  "id,circle_id,commitment_id,wallet_address,amount,token_symbol,token_mint_address,environment,mode,status,created_at,updated_at";
 
 export const createDemoEscrow = async (input: {
   commitmentId: string;
+  circleId?: string | null;
   walletAddress: string;
   amount: number;
   tokenSymbol: string;
@@ -30,6 +32,7 @@ export const createDemoEscrow = async (input: {
     .from("demo_escrows")
     .insert({
       commitment_id: input.commitmentId,
+      circle_id: input.circleId ?? null,
       wallet_address: input.walletAddress,
       amount: input.amount,
       token_symbol: input.tokenSymbol,

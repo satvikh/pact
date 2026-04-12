@@ -2,8 +2,8 @@ export const apiBaseUrl =
   process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:5001";
 
 export const mobileContractDefaults = {
-  tokenSymbol: "USDC",
-  tokenMintAddress: "So11111111111111111111111111111111111111112",
-  environment: "localnet" as const,
+  tokenSymbol: process.env.EXPO_PUBLIC_TOKEN_SYMBOL ?? "DEMO_USDC",
+  tokenMintAddress: process.env.EXPO_PUBLIC_TOKEN_MINT_ADDRESS ?? "DEMO_USDC_MOCK_MINT",
+  environment: (process.env.EXPO_PUBLIC_SOLANA_ENVIRONMENT ?? "devnet") as "devnet" | "localnet",
   escrowMode: "mocked" as const,
 };

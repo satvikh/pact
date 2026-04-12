@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, ScrollView, Platform } from "react-native";
+import { View, Text, ScrollView, Platform, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { OB, TYPO } from "../../src/theme/obsidian";
 import { FadeUp, NoticeCard, SectionLabel, WalletDot } from "../../src/components/ui/primitives";
@@ -18,7 +18,7 @@ import {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { commitments, currentUser, error, isLoading, wallet } = useAppData();
+  const { circles, commitments, currentUser, error, isLoading, wallet } = useAppData();
 
   const dashboard = currentUser
     ? groupCommitmentsForDashboard(commitments, currentUser.id)
@@ -138,6 +138,63 @@ export default function HomeScreen() {
 
       {!isLoading && !error ? (
         <FadeUp delay={150}>
+          <SectionLabel label="YOUR CIRCLES" />
+          {circles.length > 0 ? (
+            <View style={{ gap: 12 }}>
+              {circles.map((circle) => {
+                const circlePacts = commitments.filter(
+                  (commitment) => commitment.circleId === circle.id,
+                );
+                return (
+                  <Pressable
+                    key={circle.id}
+                    onPress={() => router.push(`/circle/${circle.id}` as any)}
+                  >
+                    <View
+                      style={{
+                        backgroundColor: OB.surface,
+                        borderWidth: 1,
+                        borderColor: OB.borderBright,
+                        borderRadius: 8,
+                        padding: 18,
+                        gap: 8,
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                        }}
+                      >
+                        <Text style={TYPO.h3}>{circle.title}</Text>
+                        <Text style={[TYPO.label, { color: OB.accent }]}>
+                          {circle.members.length} MEMBERS
+                        </Text>
+                      </View>
+                      <Text style={TYPO.body}>
+                        {circle.description ?? "A private circle for pacts and validation."}
+                      </Text>
+                      <Text style={[TYPO.small, { color: OB.textSecondary }]}>
+                        {circlePacts.length} pact{circlePacts.length === 1 ? "" : "s"} in this circle
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <NoticeCard
+              title="No circles yet"
+              body="Create a circle or join one with a code to start making pacts."
+            />
+          )}
+        </FadeUp>
+      ) : null}
+
+      {!isLoading && !error ? (
+        <FadeUp delay={200}>
           <SectionLabel label="ACTION REQUIRED" />
           {dashboard.actionRequired.length > 0 ? (
             dashboard.actionRequired.map(renderCommitmentCard)
@@ -151,7 +208,7 @@ export default function HomeScreen() {
       ) : null}
 
       {!isLoading && !error ? (
-        <FadeUp delay={200}>
+        <FadeUp delay={250}>
         <SectionLabel label="ONGOING PACTS" />
           {activeCards.length > 0 ? (
             activeCards.map(renderCommitmentCard)
@@ -165,7 +222,7 @@ export default function HomeScreen() {
       ) : null}
 
       {!isLoading && !error ? (
-        <FadeUp delay={250}>
+        <FadeUp delay={300}>
         <SectionLabel label="RESOLVED" />
           {dashboard.resolved.length > 0 ? (
             dashboard.resolved.map(renderCommitmentCard)

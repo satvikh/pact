@@ -1,11 +1,14 @@
 import { apiBaseUrl } from "./config";
 import type {
   CastVoteInput,
+  AcceptInviteDto,
   CircleDto,
+  CircleInviteDto,
   CommitmentDto,
   CreateCircleInput,
   CreateCommitmentInput,
   CurrentUserContext,
+  InvitePreviewDto,
   SubmitProofInput,
   UserDto,
   WalletDto,
@@ -85,6 +88,29 @@ export const createApiAdapter = (
         });
         return response.circle;
       },
+      async createInvite(circleId: string): Promise<CircleInviteDto> {
+        const response = await fetchJson<{
+          inviteCode: string;
+          shareLink: string;
+        }>(getAccessToken, `/circles/${circleId}/invites`, {
+          method: "POST",
+          body: JSON.stringify({ role: "member" }),
+        });
+        return response;
+      },
+      async getInvitePreview(code: string): Promise<InvitePreviewDto> {
+        return fetchJson<InvitePreviewDto>(getAccessToken, `/invites/${encodeURIComponent(code)}`);
+      },
+      async acceptInvite(code: string): Promise<AcceptInviteDto> {
+        return fetchJson<AcceptInviteDto>(
+          getAccessToken,
+          `/invites/${encodeURIComponent(code)}/accept`,
+          {
+            method: "POST",
+            body: JSON.stringify({}),
+          },
+        );
+      },
     },
     commitments: {
       async listCommitments(filters): Promise<CommitmentDto[]> {
@@ -94,6 +120,9 @@ export const createApiAdapter = (
         }
         if (filters.status) {
           params.set("status", filters.status);
+        }
+        if (filters.circleId) {
+          params.set("circleId", filters.circleId);
         }
 
         const query = params.toString();

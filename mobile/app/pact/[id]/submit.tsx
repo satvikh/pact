@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { Image, View, Text, ScrollView } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { OB, TYPO } from "../../../src/theme/obsidian";
 import {
@@ -44,8 +44,8 @@ export default function ProofScreen() {
 
   const handleSubmit = async () => {
     setError(null);
-    if (!imageUrl.trim().startsWith("http")) {
-      setError("Proof needs a valid image URL for now.");
+    if (!/^(https?:\/\/|data:image\/|file:\/\/)/i.test(imageUrl.trim())) {
+      setError("Proof needs an image URL, data image, or local file image URI.");
       return;
     }
 
@@ -69,13 +69,28 @@ export default function ProofScreen() {
       </FadeUp>
 
       <FadeUp delay={100}>
-        <FieldLabel text="EVIDENCE IMAGE URL" />
+        <FieldLabel text="PHOTO EVIDENCE" />
         <InputField
           value={imageUrl}
           onChangeText={setImageUrl}
-          placeholder="https://..."
+          placeholder="https://... or file://..."
           keyboardType="url"
         />
+        {imageUrl.trim() ? (
+          <Image
+            source={{ uri: imageUrl.trim() }}
+            style={{
+              width: "100%",
+              height: 220,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: OB.borderBright,
+              marginTop: 16,
+              backgroundColor: OB.surface,
+            }}
+            resizeMode="cover"
+          />
+        ) : null}
       </FadeUp>
 
       <FadeUp delay={200}>

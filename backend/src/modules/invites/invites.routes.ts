@@ -24,25 +24,30 @@ export const registerInviteRoutes = async (app: FastifyInstance) => {
     Params: CreateCircleInviteParams;
     Body: CreateCircleInviteBody;
     Reply: CreateCircleInviteResponse | ErrorResponse;
-  }>("/circles/:circleId/invites", async (request, reply) => {
-    const parsedParams = createCircleInviteParamsSchema.safeParse(request.params);
-    const parsedBody = createCircleInviteBodySchema.safeParse(request.body);
+  }>(
+    "/circles/:circleId/invites",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const parsedParams = createCircleInviteParamsSchema.safeParse(request.params);
+      const parsedBody = createCircleInviteBodySchema.safeParse(request.body);
 
-    if (!parsedParams.success || !parsedBody.success) {
-      const { statusCode, body } = validationError({
-        params: parsedParams.success ? undefined : parsedParams.error.flatten(),
-        body: parsedBody.success ? undefined : parsedBody.error.flatten(),
-      });
-      return reply.status(statusCode).send(body);
-    }
+      if (!parsedParams.success || !parsedBody.success) {
+        const { statusCode, body } = validationError({
+          params: parsedParams.success ? undefined : parsedParams.error.flatten(),
+          body: parsedBody.success ? undefined : parsedBody.error.flatten(),
+        });
+        return reply.status(statusCode).send(body);
+      }
 
-    const response = await createInviteForCircle(
-      parsedParams.data.circleId,
-      parsedBody.data,
-    );
+      const response = await createInviteForCircle(
+        parsedParams.data.circleId,
+        parsedBody.data,
+        request.currentUser!.id,
+      );
 
-    return reply.status(201).send(response);
-  });
+      return reply.status(201).send(response);
+    },
+  );
 
   app.get<{
     Params: InviteCodeParams;
@@ -62,19 +67,22 @@ export const registerInviteRoutes = async (app: FastifyInstance) => {
     Params: InviteCodeParams;
     Body: AcceptCircleInviteBody;
     Reply: AcceptCircleInviteResponse | ErrorResponse;
-  }>("/invites/:code/accept", async (request, reply) => {
-    const parsedParams = inviteCodeParamsSchema.safeParse(request.params);
-    const parsedBody = acceptCircleInviteBodySchema.safeParse(request.body);
+  }>(
+    "/invites/:code/accept",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const parsedParams = inviteCodeParamsSchema.safeParse(request.params);
+      const parsedBody = acceptCircleInviteBodySchema.safeParse(request.body);
 
-    if (!parsedParams.success || !parsedBody.success) {
-      const { statusCode, body } = validationError({
-        params: parsedParams.success ? undefined : parsedParams.error.flatten(),
-        body: parsedBody.success ? undefined : parsedBody.error.flatten(),
-      });
-      return reply.status(statusCode).send(body);
-    }
+      if (!parsedParams.success || !parsedBody.success) {
+        const { statusCode, body } = validationError({
+          params: parsedParams.success ? undefined : parsedParams.error.flatten(),
+          body: parsedBody.success ? undefined : parsedBody.error.flatten(),
+        });
+        return reply.status(statusCode).send(body);
+      }
 
-    return reply.send(await acceptInvite(parsedParams.data.code, parsedBody.data.userId));
-  });
+      return reply.send(await acceptInvite(parsedParams.data.code, request.currentUser!.id));
+    },
+  );
 };
-

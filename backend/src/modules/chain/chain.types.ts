@@ -29,8 +29,22 @@ export type SolBalance = {
 
 export type LockStakeParams = {
   commitmentId: string;
+  circleId?: string | null;
   walletAddress: string;
   amount: number;
+};
+
+export type CreateCircleOnChainParams = {
+  circleId: string;
+  creatorWalletAddress: string;
+};
+
+export type CircleChainRecord = {
+  circleId: string;
+  circleAddress: string;
+  vaultAddress: string;
+  environment: ChainEnvironment;
+  mode: EscrowMode;
 };
 
 export type EscrowActionParams = {
@@ -48,6 +62,7 @@ export type EscrowStatus = {
   environment: ChainEnvironment;
   mode: EscrowMode;
   walletAddress: string;
+  circleId: string | null;
 };
 
 export type ChainHealth = {
@@ -65,6 +80,7 @@ export interface ChainService {
   getUserSolBalance(walletAddress: string): Promise<SolBalance>;
   ensureUserTokenAccount(walletAddress: string): Promise<TokenBalance>;
   fundDemoWallet(walletAddress: string, amount: number): Promise<TokenBalance>;
+  createCircleRecord(params: CreateCircleOnChainParams): Promise<CircleChainRecord>;
   lockStake(params: LockStakeParams): Promise<EscrowStatus>;
   releaseStake(params: EscrowActionParams): Promise<EscrowStatus>;
   forfeitStake(params: EscrowActionParams): Promise<EscrowStatus>;
