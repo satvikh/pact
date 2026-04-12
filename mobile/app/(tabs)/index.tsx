@@ -9,7 +9,7 @@ import {
   countApprovals,
   formatCurrency,
   formatDeadline,
-  formatTokenBalance,
+  formatSolBalance,
   formatWalletAddress,
   getAvatarLetter,
   getCommitmentStatusPresentation,
@@ -35,8 +35,13 @@ export default function HomeScreen() {
           .reduce((sum, commitment) => sum + commitment.stakeAmount, 0)
       : 0;
   const liveWalletBalance = wallet
-    ? formatTokenBalance(wallet.demoTokenBalance, wallet.tokenSymbol)
+    ? formatSolBalance(wallet.solBalance)
     : "loading";
+  const liveWalletUsdValue =
+    wallet?.solUsdValue !== null && wallet?.solUsdValue !== undefined
+      ? formatCurrency(wallet.solUsdValue)
+      : "unavailable";
+  const liveWalletRate = wallet ? `SOL @ ${formatCurrency(wallet.solUsdPrice)}` : "live api";
 
   const renderCommitmentCard = (commitment: (typeof commitments)[number]) => {
     const status = getCommitmentStatusPresentation(commitment.status);
@@ -82,10 +87,10 @@ export default function HomeScreen() {
             <WalletDot />
             <View style={{ alignItems: "flex-end", gap: 2 }}>
               <Text style={[TYPO.dataMd, { color: OB.accent, fontSize: 12 }]}>
-                {liveWalletBalance}
+                {liveWalletUsdValue}
               </Text>
               <Text style={[TYPO.small, { color: OB.textSecondary, letterSpacing: 1.5, marginTop: Platform.OS === 'ios' ? 2 : 0 }]}>
-                {wallet ? formatWalletAddress(wallet.publicKey) : "loading"}
+                {wallet ? `${liveWalletBalance} - ${formatWalletAddress(wallet.publicKey)}` : "loading"}
               </Text>
             </View>
           </View>
@@ -104,10 +109,10 @@ export default function HomeScreen() {
           <Text style={TYPO.dataXl}>{formatCurrency(totalEscrowed)}</Text>
           
           <View style={{ position: "absolute", bottom: 32, right: 32, alignItems: "flex-end" }}>
-            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>WALLET BALANCE</Text>
-            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>{liveWalletBalance}</Text>
+            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>LIVE WALLET</Text>
+            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>{liveWalletUsdValue}</Text>
             <Text style={[TYPO.small, { color: OB.textMuted, marginTop: 6, textTransform: "uppercase" }]}>
-              {wallet ? `${wallet.environment} - ${wallet.escrowMode}` : "live api"}
+              {wallet ? `${liveWalletBalance} - ${liveWalletRate}` : "live api"}
             </Text>
           </View>
         </View>
