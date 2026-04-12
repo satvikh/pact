@@ -43,6 +43,14 @@ export default function ProofScreen() {
   );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const goBackToPact = () => {
+    if (typeof id === "string") {
+      router.replace(`/pact/${id}`);
+      return;
+    }
+
+    router.back();
+  };
 
   if (!commitment || !currentUser) {
     return (
@@ -50,7 +58,7 @@ export default function ProofScreen() {
         style={{ flex: 1, backgroundColor: OB.bg }}
         contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
       >
-        <BackRow label="BACK" onBack={() => router.back()} />
+        <BackRow label="BACK" onBack={goBackToPact} />
         <NoticeCard title="Commitment unavailable" body="This proof flow is only available for loaded commitments." />
       </ScrollView>
     );
@@ -120,7 +128,7 @@ export default function ProofScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
       <FadeUp delay={0}>
-        <BackRow label="BACK" onBack={() => router.back()} />
+        <BackRow label="BACK" onBack={goBackToPact} />
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Submit Proof</Text>
         <Text style={[TYPO.body, { marginBottom: 40 }]}>{commitment.title} · {formatCurrency(commitment.stakeAmount)} at stake</Text>
       </FadeUp>
