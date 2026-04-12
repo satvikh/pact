@@ -1,4 +1,5 @@
 const auth0Domain = process.env.EXPO_PUBLIC_AUTH0_DOMAIN ?? "example.us.auth0.com";
+const auth0Scheme = "pact";
 
 export default () => ({
   expo: {
@@ -6,7 +7,7 @@ export default () => ({
     slug: "pact-app",
     version: "1.0.0",
     orientation: "portrait",
-    scheme: "pact",
+    scheme: auth0Scheme,
     icon: "./assets/icon.png",
     userInterfaceStyle: "dark",
     backgroundColor: "#000000",
@@ -36,6 +37,7 @@ export default () => ({
         "react-native-auth0",
         {
           domain: auth0Domain,
+          customScheme: auth0Scheme,
         },
       ],
     ],
@@ -44,6 +46,7 @@ export default () => ({
     },
     extra: {
       auth0Domain,
+      auth0Scheme,
       auth0ClientId: process.env.EXPO_PUBLIC_AUTH0_CLIENT_ID ?? "",
       auth0Audience: process.env.EXPO_PUBLIC_AUTH0_AUDIENCE ?? "",
       apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:5001",

@@ -48,6 +48,7 @@ export default function RootLayout() {
     <Auth0Provider
       domain={authConfig.auth0Domain || "example.us.auth0.com"}
       clientId={authConfig.auth0ClientId || "missing-client-id"}
+      useDPoP={false}
     >
       <SafeAreaProvider>
         <PactAuthProvider>

@@ -17,6 +17,9 @@ type PactAuthContextValue = {
 };
 
 const PactAuthContext = createContext<PactAuthContextValue | null>(null);
+const AUTH_SCOPE = "openid profile email";
+const getWebRedirectUrl = () =>
+  typeof window === "undefined" ? undefined : window.location.origin;
 
 const normalizeError = (error: unknown): string => {
   if (
@@ -36,11 +39,16 @@ export const PactAuthProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const { authorize, clearSession, getCredentials, hasValidCredentials, isLoading, user } =
+  const { authorize, clearSession, getApiCredentials, hasValidCredentials, isLoading, user } =
     useAuth0();
   const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
+
+  const getAccessToken = useCallback(async (): Promise<string> => {
+    const credentials = await getApiCredentials(authConfig.auth0Audience, AUTH_SCOPE);
+    return credentials.accessToken;
+  }, [getApiCredentials]);
 
   const refreshCurrentUser = async () => {
     if (!isAuthConfigured) {
@@ -51,8 +59,8 @@ export const PactAuthProvider = ({
     }
 
     try {
-      const credentials = await getCredentials();
-      const me = await fetchCurrentUser(credentials.accessToken);
+      const accessToken = await getAccessToken();
+      const me = await fetchCurrentUser(accessToken);
       setCurrentUser(me);
       setError(null);
     } catch (refreshError) {
@@ -63,11 +71,6 @@ export const PactAuthProvider = ({
       setIsBootstrapping(false);
     }
   };
-
-  const getAccessToken = useCallback(async (): Promise<string> => {
-    const credentials = await getCredentials();
-    return credentials.accessToken;
-  }, [getCredentials]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,8 +100,8 @@ export const PactAuthProvider = ({
           return;
         }
 
-        const credentials = await getCredentials();
-        const me = await fetchCurrentUser(credentials.accessToken);
+        const accessToken = await getAccessToken();
+        const me = await fetchCurrentUser(accessToken);
         if (!cancelled) {
           setCurrentUser(me);
           setError(null);
@@ -118,17 +121,23 @@ export const PactAuthProvider = ({
     return () => {
       cancelled = true;
     };
-  }, [getCredentials, hasValidCredentials, isLoading, user]);
+  }, [getAccessToken, hasValidCredentials, isLoading, user]);
 
   const login = async () => {
     setIsBootstrapping(true);
     setError(null);
 
     try {
-      await authorize({
-        audience: authConfig.auth0Audience,
-        scope: "openid profile email offline_access",
-      });
+      await authorize(
+        {
+          audience: authConfig.auth0Audience,
+          redirectUrl: getWebRedirectUrl(),
+          scope: AUTH_SCOPE,
+        },
+        {
+          customScheme: authConfig.auth0Scheme,
+        },
+      );
       await refreshCurrentUser();
     } catch (loginError) {
       setIsBootstrapping(false);
@@ -141,7 +150,7 @@ export const PactAuthProvider = ({
 
   const logout = async () => {
     try {
-      await clearSession();
+      await clearSession({}, { customScheme: authConfig.auth0Scheme });
     } catch (logoutError) {
       const message = normalizeError(logoutError);
       if (message !== "a0.session.user_cancelled") {
