@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
-import { buildAuth0UserProfile, extractBearerToken, verifyAuth0AccessToken } from "./auth.verifier.js";
+import { extractBearerToken, verifySupabaseAccessToken } from "./auth.verifier.js";
 import { resolveAuthenticatedUser } from "./auth.service.js";
-import type { Auth0AccessTokenClaims, AuthenticatedAppUser } from "./auth.types.js";
+import type { AuthenticatedAppUser, SupabaseAuthUserProfile } from "./auth.types.js";
 
 declare module "fastify" {
   interface FastifyRequest {
-    auth: Auth0AccessTokenClaims | null;
+    auth: SupabaseAuthUserProfile | null;
     currentUser: AuthenticatedAppUser | null;
   }
 
@@ -22,11 +22,10 @@ export const registerAuthPlugin = async (app: FastifyInstance) => {
     "authenticate",
     async function authenticate(request: FastifyRequest) {
       const accessToken = extractBearerToken(request.headers.authorization);
-      const claims = await verifyAuth0AccessToken(accessToken);
-      const profile = await buildAuth0UserProfile(claims, accessToken);
+      const profile = await verifySupabaseAccessToken(accessToken);
       const currentUser = await resolveAuthenticatedUser(profile);
 
-      request.auth = claims;
+      request.auth = profile;
       request.currentUser = currentUser;
     },
   );

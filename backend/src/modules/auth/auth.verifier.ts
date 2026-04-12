@@ -1,94 +1,55 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { User } from "@supabase/supabase-js";
 
-import { env } from "../../lib/env.js";
 import { unauthorized } from "../../lib/errors.js";
-import type { Auth0AccessTokenClaims, Auth0UserProfile } from "./auth.types.js";
+import { supabase } from "../../lib/supabase.js";
+import type { SupabaseAuthUserProfile } from "./auth.types.js";
 
-const normalizeIssuer = (issuer: string) =>
-  issuer.endsWith("/") ? issuer : `${issuer}/`;
+const getDisplayName = (user: User): string => {
+  const metadata = user.user_metadata as Record<string, unknown> | undefined;
+  const rawName =
+    metadata?.name ??
+    metadata?.full_name ??
+    metadata?.preferred_username ??
+    user.email?.split("@")[0];
 
-const auth0Issuer = normalizeIssuer(env.AUTH0_ISSUER_BASE_URL);
-const jwks = createRemoteJWKSet(new URL(".well-known/jwks.json", auth0Issuer));
+  return typeof rawName === "string" && rawName.trim()
+    ? rawName.trim()
+    : "Pact User";
+};
 
 export const extractBearerToken = (authorizationHeader?: string): string => {
   if (!authorizationHeader) {
-    throw unauthorized("Missing bearer token");
+    throw unauthorized();
   }
 
-  const [scheme, token, ...rest] = authorizationHeader.trim().split(/\s+/);
-  if (scheme?.toLowerCase() !== "bearer" || !token || rest.length > 0) {
-    throw unauthorized("Malformed bearer token");
+  const [scheme, token] = authorizationHeader.split(" ");
+  if (scheme !== "Bearer" || !token) {
+    throw unauthorized();
   }
 
   return token;
 };
 
-export const verifyAuth0AccessToken = async (
-  token: string,
-  options: {
-    issuer?: string;
-    audience?: string;
-    keySet?: JWTVerifyGetKey;
-  } = {},
-): Promise<Auth0AccessTokenClaims> => {
-  try {
-    const { payload } = await jwtVerify(token, options.keySet ?? jwks, {
-      issuer: normalizeIssuer(options.issuer ?? auth0Issuer),
-      audience: options.audience ?? env.AUTH0_AUDIENCE,
-    });
-
-    if (!payload.sub || typeof payload.sub !== "string") {
-      throw unauthorized("Auth0 token is missing subject claim");
-    }
-
-    return payload as Auth0AccessTokenClaims;
-  } catch (error) {
-    throw unauthorized("Invalid or expired access token", {
-      cause: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
-
-export const fetchAuth0UserProfile = async (
+export const verifySupabaseAccessToken = async (
   accessToken: string,
-): Promise<Partial<Auth0UserProfile>> => {
-  const response = await fetch(new URL("userinfo", auth0Issuer), {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
+): Promise<SupabaseAuthUserProfile> => {
+  const { data, error } = await supabase.auth.getUser(accessToken);
 
-  if (!response.ok) {
-    throw unauthorized("Could not load Auth0 profile", {
-      status: response.status,
-    });
+  if (error || !data.user) {
+    throw unauthorized("Supabase token is invalid", error?.message);
   }
 
-  const body = (await response.json()) as Partial<Auth0UserProfile>;
-  return body;
-};
-
-export const buildAuth0UserProfile = async (
-  claims: Auth0AccessTokenClaims,
-  accessToken: string,
-): Promise<Auth0UserProfile> => {
-  const userInfo =
-    claims.email && claims.name
-      ? {}
-      : await fetchAuth0UserProfile(accessToken);
-
-  const email = (claims.email ?? userInfo.email)?.trim().toLowerCase();
-  if (!email) {
-    throw unauthorized("Auth0 profile is missing an email address");
+  if (!data.user.email) {
+    throw unauthorized("Supabase profile is missing an email address");
   }
 
-  const name = (claims.name ?? userInfo.name)?.trim() || email.split("@")[0] || "Pact User";
-  const picture = claims.picture ?? userInfo.picture ?? null;
+  const metadata = data.user.user_metadata as Record<string, unknown> | undefined;
 
   return {
-    sub: claims.sub,
-    email,
-    name,
-    picture,
+    id: data.user.id,
+    email: data.user.email,
+    name: getDisplayName(data.user),
+    avatarUrl:
+      typeof metadata?.avatar_url === "string" ? metadata.avatar_url : null,
   };
 };

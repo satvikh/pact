@@ -1,18 +1,23 @@
 import { conflict } from "../../lib/errors.js";
 import { chainService } from "../chain/chain.service.js";
-import { createUser, findUserByAuth0Sub, findUserByEmail, attachAuth0SubToUser } from "../users/users.repo.js";
-import type { DbUser, UserDto, WalletDto } from "../users/users.types.js";
+import {
+  attachSupabaseAuthUserIdToUser,
+  createUser,
+  findUserByEmail,
+  findUserBySupabaseAuthUserId,
+} from "../users/users.repo.js";
+import type { UserDto, WalletDto } from "../users/users.types.js";
 import { toUserDto } from "../users/users.service.js";
 import { findWalletByUserId } from "../wallets/wallets.repo.js";
 import { createWalletForUser } from "../wallets/wallets.service.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
-import type { Auth0UserProfile, AuthenticatedAppUser, AuthMeResponse } from "./auth.types.js";
+import type { AuthenticatedAppUser, AuthMeResponse, SupabaseAuthUserProfile } from "./auth.types.js";
 
 type ResolverDependencies = {
   createUser: typeof createUser;
-  findUserByAuth0Sub: typeof findUserByAuth0Sub;
+  findUserBySupabaseAuthUserId: typeof findUserBySupabaseAuthUserId;
   findUserByEmail: typeof findUserByEmail;
-  attachAuth0SubToUser: typeof attachAuth0SubToUser;
+  attachSupabaseAuthUserIdToUser: typeof attachSupabaseAuthUserIdToUser;
   findWalletByUserId: typeof findWalletByUserId;
   createWalletForUser: typeof createWalletForUser;
   getUserSolBalance: typeof chainService.getUserSolBalance;
@@ -42,26 +47,29 @@ const ensureWallet = async (
 };
 
 export const createAuthenticatedUserResolver = (deps: ResolverDependencies) => {
-  return async (profile: Auth0UserProfile): Promise<AuthenticatedAppUser> => {
-    let user = await deps.findUserByAuth0Sub(profile.sub);
+  return async (profile: SupabaseAuthUserProfile): Promise<AuthenticatedAppUser> => {
+    let user = await deps.findUserBySupabaseAuthUserId(profile.id);
 
     if (!user) {
       const emailMatch = await deps.findUserByEmail(profile.email);
 
       if (emailMatch) {
-        if (emailMatch.auth0_sub && emailMatch.auth0_sub !== profile.sub) {
-          throw conflict("Email is already linked to a different Auth0 identity", {
+        if (
+          emailMatch.supabase_auth_user_id &&
+          emailMatch.supabase_auth_user_id !== profile.id
+        ) {
+          throw conflict("Email is already linked to a different Supabase account", {
             email: profile.email,
           });
         }
 
-        user = await deps.attachAuth0SubToUser(emailMatch.id, profile.sub);
+        user = await deps.attachSupabaseAuthUserIdToUser(emailMatch.id, profile.id);
       } else {
         user = await deps.createUser({
-          auth0Sub: profile.sub,
+          supabaseAuthUserId: profile.id,
           name: profile.name,
           email: profile.email,
-          avatarUrl: profile.picture,
+          avatarUrl: profile.avatarUrl,
         });
       }
     }
@@ -72,7 +80,7 @@ export const createAuthenticatedUserResolver = (deps: ResolverDependencies) => {
 
     return {
       ...userDto,
-      auth0Sub: profile.sub,
+      supabaseAuthUserId: profile.id,
       wallet: walletDto,
     };
   };
@@ -80,9 +88,9 @@ export const createAuthenticatedUserResolver = (deps: ResolverDependencies) => {
 
 export const resolveAuthenticatedUser = createAuthenticatedUserResolver({
   createUser,
-  findUserByAuth0Sub,
+  findUserBySupabaseAuthUserId,
   findUserByEmail,
-  attachAuth0SubToUser,
+  attachSupabaseAuthUserIdToUser,
   findWalletByUserId,
   createWalletForUser,
   getUserSolBalance: chainService.getUserSolBalance,
