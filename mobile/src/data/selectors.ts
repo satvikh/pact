@@ -1,5 +1,5 @@
 import { OB } from "../theme/obsidian";
-import type { CommitmentDto, UserDto } from "./contracts";
+import type { CircleDto, CommitmentDto, UserDto } from "./contracts";
 
 export const formatCurrency = (amount: number): string => `$${amount.toFixed(2)}`;
 
@@ -144,4 +144,191 @@ export const getProfileStats = (commitments: CommitmentDto[], userId: string) =>
     winRate: resolved.length > 0 ? Math.round((wins / resolved.length) * 100) : 0,
     totalStaked,
   };
+};
+
+export type AppNotification = {
+  id: string;
+  at: string;
+  title: string;
+  body: string;
+  emphasis?: "accent" | "warning" | "danger" | "muted";
+};
+
+const getTimelineLabel = (commitment: CommitmentDto, type: string) => {
+  switch (type) {
+    case "created":
+      return `Pact created: ${commitment.title}`;
+    case "proof_submitted":
+      return `Proof submitted for ${commitment.title}`;
+    case "vote_recorded":
+      return `Vote activity on ${commitment.title}`;
+    case "resolved":
+      return `Pact resolved: ${commitment.title}`;
+    default:
+      return commitment.title;
+  }
+};
+
+export const formatNotificationTime = (timestamp: string): string => {
+  const diff = Date.now() - new Date(timestamp).getTime();
+  const minutes = Math.max(1, Math.round(diff / (1000 * 60)));
+
+  if (minutes < 60) {
+    return `${minutes}m ago`;
+  }
+
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) {
+    return `${hours}h ago`;
+  }
+
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+};
+
+export const getNotifications = (
+  commitments: CommitmentDto[],
+  circles: CircleDto[],
+  people: UserDto[],
+  currentUserId: string,
+): AppNotification[] => {
+  const peopleById = new Map(people.map((person) => [person.id, person]));
+  const notifications: AppNotification[] = [];
+
+  for (const commitment of commitments) {
+    const isCreator = commitment.creatorId === currentUserId;
+    const isValidator = commitment.validators.some(
+      (validator) => validator.validatorId === currentUserId,
+    );
+
+    if (!isCreator && !isValidator) {
+      continue;
+    }
+
+    if (isCreator && commitment.status === "awaiting_proof") {
+      notifications.push({
+        id: `${commitment.id}-proof-needed`,
+        at: commitment.updatedAt,
+        title: "Proof needed",
+        body: `Submit proof for ${commitment.title} before ${formatDeadline(commitment.deadline)}.`,
+        emphasis: "warning",
+      });
+    }
+
+    if (isValidator && canVoteOnCommitment(commitment, currentUserId)) {
+      const creatorName =
+        peopleById.get(commitment.creatorId)?.name ??
+        commitment.creator?.name ??
+        "A circle member";
+      notifications.push({
+        id: `${commitment.id}-vote-needed-${currentUserId}`,
+        at: commitment.updatedAt,
+        title: "Vote requested",
+        body: `${creatorName} is waiting for your decision on ${commitment.title}.`,
+        emphasis: "warning",
+      });
+    }
+
+    for (const event of commitment.timeline) {
+      notifications.push({
+        id: `${commitment.id}-${event.type}-${event.at}`,
+        at: event.at,
+        title: getTimelineLabel(commitment, event.type),
+        body: event.label,
+        emphasis:
+          event.type === "resolved"
+            ? commitment.status === "lost"
+              ? "danger"
+              : "accent"
+            : event.type === "proof_submitted"
+              ? "warning"
+              : "muted",
+      });
+    }
+  }
+
+  for (const circle of circles) {
+    const isMember = circle.members.some((member) => member.userId === currentUserId);
+    if (!isMember) {
+      continue;
+    }
+
+    notifications.push({
+      id: `${circle.id}-created`,
+      at: circle.createdAt,
+      title: `Circle ready: ${circle.title}`,
+      body:
+        circle.chainSyncStatus === "synced"
+          ? "Circle wallet is synced and ready for new pacts."
+          : circle.chainSyncError ?? "Circle wallet setup is still syncing.",
+      emphasis:
+        circle.chainSyncStatus === "failed"
+          ? "danger"
+          : circle.chainSyncStatus === "pending"
+            ? "warning"
+            : "accent",
+    });
+  }
+
+  return notifications.sort((left, right) => right.at.localeCompare(left.at));
+};
+
+export type CircleLeaderboardEntry = {
+  userId: string;
+  name: string;
+  role: string;
+  score: number;
+  wins: number;
+  losses: number;
+  active: number;
+  validations: number;
+  totalStaked: number;
+};
+
+export const getCircleLeaderboard = (
+  circle: CircleDto,
+  commitments: CommitmentDto[],
+  people: UserDto[],
+): CircleLeaderboardEntry[] => {
+  const peopleById = new Map(people.map((person) => [person.id, person]));
+  const circleCommitments = commitments.filter((commitment) => commitment.circleId === circle.id);
+
+  return circle.members
+    .map((member) => {
+      const person = peopleById.get(member.userId);
+      const created = circleCommitments.filter((commitment) => commitment.creatorId === member.userId);
+      const validating = circleCommitments.filter((commitment) =>
+        commitment.validators.some((validator) => validator.validatorId === member.userId),
+      );
+      const wins = created.filter((commitment) => commitment.status === "won").length;
+      const losses = created.filter((commitment) => commitment.status === "lost").length;
+      const active = created.filter((commitment) =>
+        ["active", "awaiting_proof", "awaiting_votes"].includes(commitment.status),
+      ).length;
+      const validations = validating.filter((commitment) =>
+        commitment.votes.some((vote) => vote.validatorId === member.userId),
+      ).length;
+      const totalStaked = created.reduce((sum, commitment) => sum + commitment.stakeAmount, 0);
+
+      return {
+        userId: member.userId,
+        name: person?.name ?? "Unknown member",
+        role: member.role,
+        score: wins * 5 + validations * 2 + active - losses * 2,
+        wins,
+        losses,
+        active,
+        validations,
+        totalStaked,
+      };
+    })
+    .sort((left, right) => {
+      if (right.score !== left.score) {
+        return right.score - left.score;
+      }
+      if (right.wins !== left.wins) {
+        return right.wins - left.wins;
+      }
+      return left.name.localeCompare(right.name);
+    });
 };
