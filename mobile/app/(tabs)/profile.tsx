@@ -1,7 +1,12 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-
-import { CTA, FadeUp, MetricBox, NoticeCard, SectionLabel } from "../../src/components/ui/primitives";
+import {
+  CTA,
+  FadeUp,
+  MetricBox,
+  NoticeCard,
+  SectionLabel,
+} from "../../src/components/ui/primitives";
 import { usePactAuth } from "../../src/auth/PactAuthProvider";
 import { useAppData } from "../../src/data/provider";
 import {
@@ -12,121 +17,160 @@ import {
 } from "../../src/data/selectors";
 import { OB, TYPO } from "../../src/theme/obsidian";
 
-const futureSections = [
-  {
-    title: "Notifications",
-    body: "Delivery, reminders, and vote prompts will live here once the in-app inbox lands.",
-  },
-  {
-    title: "Friends and circles",
-    body: "Manage collaborators, circle membership, and trusted validators from one place.",
-  },
-  {
-    title: "Coupons and referrals",
-    body: "Referral boosts, token incentives, and growth experiments can plug into this area later.",
-  },
-  {
-    title: "Invite codes and account tools",
-    body: "Reserve space for shareable IDs, debug tools, and account-level controls without crowding Home.",
-  },
-];
-
 export default function ProfileScreen() {
   const { commitments, currentUser, wallet } = useAppData();
-  const { isConfigured, logout, session } = usePactAuth();
+  const { logout } = usePactAuth();
 
   if (!currentUser) {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: OB.bg }}
-        contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: 140,
+          paddingTop: 64,
+        }}
       >
-        <NoticeCard title="Profile unavailable" body="Sign in first to load account details." />
+        <NoticeCard
+          title="Profile unavailable"
+          body="Sign in to view your account."
+        />
       </ScrollView>
     );
   }
 
   const stats = getProfileStats(commitments, currentUser.id);
-  const walletValue =
+  const walletUsdValue =
     wallet?.solUsdValue !== null && wallet?.solUsdValue !== undefined
       ? formatCurrency(wallet.solUsdValue)
-      : "Unavailable";
+      : "—";
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: OB.bg }}
-      contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+      contentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingBottom: 140,
+        paddingTop: 64,
+      }}
       showsVerticalScrollIndicator={false}
     >
+      {/* ── Header ── */}
       <FadeUp delay={0}>
-        <Text style={[TYPO.label, { color: OB.accent, marginBottom: 10 }]}>PROFILE</Text>
-        <Text style={[TYPO.h1, { marginBottom: 10 }]}>{currentUser.name}</Text>
-        <Text style={[TYPO.body, { marginBottom: 24 }]}>{currentUser.email}</Text>
+        <Text style={[TYPO.label, { color: OB.accent, marginBottom: 10 }]}>
+          PROFILE
+        </Text>
+        <Text style={[TYPO.h1, { marginBottom: 6 }]}>{currentUser.name}</Text>
+        <Text style={[TYPO.body, { color: OB.textMuted, marginBottom: 28 }]}>
+          {currentUser.email}
+        </Text>
 
+        {/* ── Wallet Card ── */}
         <View
           style={{
-            backgroundColor: OB.surface,
+            backgroundColor: OB.surfaceHover,
             borderWidth: 1,
-            borderColor: OB.borderBright,
+            borderColor: OB.accentDim,
             borderRadius: 16,
-            padding: 24,
-            gap: 10,
+            padding: 26,
+            overflow: "hidden",
           }}
         >
-          <Text style={[TYPO.label, { color: OB.accent }]}>ACCOUNT WALLET</Text>
-          <Text style={TYPO.dataLg}>{walletValue}</Text>
-          <Text style={TYPO.body}>
-            {wallet
-              ? `${formatSolBalance(wallet.solBalance)} • ${formatWalletAddress(wallet.publicKey)}`
-              : "Wallet still loading from the backend."}
+          <Text style={[TYPO.label, { color: OB.accent, marginBottom: 14 }]}>
+            WALLET
           </Text>
-          <Text style={TYPO.small}>
-            {wallet ? `Environment: ${wallet.environment}` : "No wallet environment available yet."}
-          </Text>
+          <Text style={TYPO.dataLg}>{walletUsdValue}</Text>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              marginTop: 14,
+            }}
+          >
+            <Text style={[TYPO.body, { color: OB.textSecondary }]}>
+              {wallet ? formatSolBalance(wallet.solBalance) : "Loading..."}
+            </Text>
+            {wallet && (
+              <>
+                <View
+                  style={{
+                    width: 1,
+                    height: 12,
+                    backgroundColor: OB.borderBright,
+                  }}
+                />
+                <Text style={[TYPO.small, { color: OB.textMuted }]}>
+                  {formatWalletAddress(wallet.publicKey)}
+                </Text>
+              </>
+            )}
+          </View>
+
+          {wallet?.environment && (
+            <View
+              style={{
+                alignSelf: "flex-start",
+                marginTop: 16,
+                backgroundColor: OB.accentDim,
+                borderWidth: 1,
+                borderColor: "rgba(0,255,136,0.15)",
+                borderRadius: 4,
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+              }}
+            >
+              <Text
+                style={[
+                  TYPO.small,
+                  {
+                    color: OB.accent,
+                    letterSpacing: 1.2,
+                    textTransform: "uppercase",
+                  },
+                ]}
+              >
+                {wallet.environment}
+              </Text>
+            </View>
+          )}
         </View>
       </FadeUp>
 
+      {/* ── Stats ── */}
       <FadeUp delay={100}>
         <SectionLabel label="STATS" />
-        <View style={{ gap: 16 }}>
-          <View style={{ flexDirection: "row", gap: 16 }}>
-            <MetricBox value={String(stats.active)} label="ACTIVE" valueColor={OB.accent} />
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <MetricBox
+              value={String(stats.active)}
+              label="ACTIVE"
+              valueColor={OB.accent}
+            />
             <MetricBox value={`${stats.winRate}%`} label="WIN RATE" />
           </View>
-          <View style={{ flexDirection: "row", gap: 16 }}>
-            <MetricBox value={String(stats.validating)} label="VALIDATING" />
-            <MetricBox value={formatCurrency(stats.totalStaked)} label="TOTAL STAKED" />
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <MetricBox
+              value={String(stats.validating)}
+              label="VALIDATING"
+            />
+            <MetricBox
+              value={formatCurrency(stats.totalStaked)}
+              label="STAKED"
+            />
           </View>
         </View>
       </FadeUp>
 
-      <FadeUp delay={160}>
-        <SectionLabel label="ACCOUNT HUB" />
-        <View style={{ gap: 16 }}>
-          {futureSections.map((section) => (
-            <NoticeCard key={section.title} title={section.title} body={section.body} />
-          ))}
-        </View>
-      </FadeUp>
-
-      <FadeUp delay={220}>
-        <SectionLabel label="SESSION" />
-        <View style={{ gap: 16 }}>
-          <NoticeCard
-            title="Environment"
-            body={
-              isConfigured
-                ? "Supabase auth is configured and this account is using the live session flow."
-                : "Supabase env vars are missing. This device can render the shell, but live auth is not configured."
-            }
+      {/* ── Sign Out ── */}
+      <FadeUp delay={180}>
+        <View style={{ marginTop: 48 }}>
+          <CTA
+            label="SIGN OUT"
+            variant="secondary"
+            onPress={() => void logout()}
           />
-          {session?.user.email ? (
-            <NoticeCard
-              title="Authenticated session"
-              body={`Signed in through Supabase as ${session.user.email}.`}
-            />
-          ) : null}
-          <CTA label="SIGN OUT" variant="secondary" onPress={() => void logout()} />
         </View>
       </FadeUp>
     </ScrollView>

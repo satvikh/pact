@@ -1,6 +1,5 @@
 import { Platform, StyleSheet } from "react-native";
 
-// ── Web Font Injection ──
 if (Platform.OS === "web" && typeof document !== "undefined") {
   if (!document.querySelector('link[data-signal-fonts]')) {
     const link = document.createElement("link");
@@ -33,13 +32,13 @@ export const OB = {
 };
 
 export const TYPO = StyleSheet.create({
-  h1: { fontFamily: FONT_DISPLAY, fontSize: 28, fontWeight: "800", color: OB.textPrimary, letterSpacing: -1.2 },
-  h2: { fontFamily: FONT_DISPLAY, fontSize: 19, fontWeight: "700", color: OB.textPrimary, letterSpacing: -0.6 },
-  h3: { fontFamily: FONT_DISPLAY, fontSize: 14, fontWeight: "600", color: OB.textPrimary, letterSpacing: -0.2 },
-  dataXl: { fontFamily: FONT_MONO, fontSize: 48, fontWeight: "700", color: OB.accent, fontVariant: ["tabular-nums"], letterSpacing: -2 },
-  dataLg: { fontFamily: FONT_MONO, fontSize: 28, fontWeight: "700", color: OB.accent, fontVariant: ["tabular-nums"], letterSpacing: -1 },
-  dataMd: { fontFamily: FONT_MONO, fontSize: 16, fontWeight: "600", color: OB.textPrimary, fontVariant: ["tabular-nums"] },
-  label: { fontFamily: FONT_MONO, fontSize: 9.5, color: OB.textSecondary, letterSpacing: 1.5, textTransform: "uppercase" },
-  body: { fontFamily: FONT_MONO, fontSize: 12, color: OB.textSecondary, lineHeight: 18, letterSpacing: -0.2 },
-  small: { fontFamily: FONT_MONO, fontSize: 9, color: OB.textMuted, letterSpacing: 0.5 },
+  h1: { fontFamily: FONT_DISPLAY, fontSize: 38, fontWeight: "800", color: OB.textPrimary, letterSpacing: -1.8 },
+  h2: { fontFamily: FONT_DISPLAY, fontSize: 20, fontWeight: "700", color: OB.textPrimary, letterSpacing: -0.6 },
+  h3: { fontFamily: FONT_DISPLAY, fontSize: 15, fontWeight: "600", color: OB.textPrimary, letterSpacing: -0.2 },
+  dataXl: { fontFamily: FONT_MONO, fontSize: 54, fontWeight: "700", color: OB.accent, fontVariant: ["tabular-nums"], letterSpacing: -2.5 },
+  dataLg: { fontFamily: FONT_MONO, fontSize: 34, fontWeight: "700", color: OB.accent, fontVariant: ["tabular-nums"], letterSpacing: -1.2 },
+  dataMd: { fontFamily: FONT_MONO, fontSize: 17, fontWeight: "600", color: OB.textPrimary, fontVariant: ["tabular-nums"] },
+  label: { fontFamily: FONT_MONO, fontSize: 10, color: OB.textSecondary, letterSpacing: 1.8, textTransform: "uppercase" },
+  body: { fontFamily: FONT_MONO, fontSize: 13, color: OB.textSecondary, lineHeight: 20, letterSpacing: -0.2 },
+  small: { fontFamily: FONT_MONO, fontSize: 10, color: OB.textMuted, letterSpacing: 0.5 },
 });
