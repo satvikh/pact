@@ -112,7 +112,7 @@ export default function CreateScreen() {
 
       {/* ── Circle selector ── */}
       <FadeUp delay={60}>
-        <SectionLabel label="CIRCLE" />
+        <SectionLabel label="CIRCLE" compact />
         {isLoading ? (
           <NoticeCard title="Loading" body="Fetching circles..." />
         ) : !hasCircles ? (
@@ -196,7 +196,7 @@ export default function CreateScreen() {
       {hasCircles && (
         <>
           <FadeUp delay={120}>
-            <SectionLabel label="PACT" />
+            <SectionLabel label="PACT" compact />
             <View style={{ gap: 12 }}>
               <InputField
                 value={title}
@@ -214,7 +214,7 @@ export default function CreateScreen() {
 
           {/* ── Stake ── */}
           <FadeUp delay={180}>
-            <SectionLabel label="STAKE" />
+            <SectionLabel label="STAKE" compact />
             <InputField
               value={stakeAmount}
               onChangeText={setStakeAmount}
@@ -259,8 +259,19 @@ export default function CreateScreen() {
 
           {/* ── Deadline ── */}
           <FadeUp delay={240}>
-            <SectionLabel label="DEADLINE" />
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <SectionLabel label="DEADLINE" compact />
+            {/* Segmented control — one row, three options */}
+            <View
+              style={{
+                flexDirection: "row",
+                backgroundColor: OB.surfaceLift,
+                borderWidth: 1,
+                borderColor: OB.borderBright,
+                borderRadius: 14,
+                padding: 4,
+                gap: 4,
+              }}
+            >
               {([1, 3, 7] as const).map((days) => {
                 const isSelected = deadlineDays === days;
                 return (
@@ -271,41 +282,23 @@ export default function CreateScreen() {
                   >
                     <View
                       style={{
-                        backgroundColor: isSelected
-                          ? OB.accent
-                          : OB.surfaceLift,
-                        borderWidth: 1,
-                        borderColor: isSelected ? OB.accent : OB.borderBright,
+                        backgroundColor: isSelected ? OB.accent : "transparent",
                         borderRadius: 10,
-                        paddingVertical: 20,
+                        paddingVertical: 13,
                         alignItems: "center",
-                        gap: 4,
                       }}
                     >
                       <Text
                         style={{
                           fontFamily: FONT_MONO,
-                          fontSize: 32,
+                          fontSize: 13,
                           fontWeight: "700",
                           color: isSelected ? "#000000" : OB.textSecondary,
-                          letterSpacing: -1.5,
-                          lineHeight: 34,
+                          letterSpacing: 0.4,
                           fontVariant: ["tabular-nums"],
                         }}
                       >
-                        {days}
-                      </Text>
-                      <Text
-                        style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 9,
-                          fontWeight: "600",
-                          color: isSelected ? "#02140B" : OB.textMuted,
-                          letterSpacing: 1.8,
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        {days === 1 ? "DAY" : "DAYS"}
+                        {days} {days === 1 ? "DAY" : "DAYS"}
                       </Text>
                     </View>
                   </BouncyPressable>

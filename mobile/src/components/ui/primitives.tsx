@@ -168,15 +168,21 @@ export function WalletDot() {
 }
 
 // Terminal-prompt style section label
-export function SectionLabel({ label }: { label: string }) {
+export function SectionLabel({
+  label,
+  compact = false,
+}: {
+  label: string;
+  compact?: boolean;
+}) {
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
-        marginBottom: 16,
-        marginTop: 40,
+        marginBottom: compact ? 12 : 16,
+        marginTop: compact ? 22 : 40,
       }}
     >
       <Text
