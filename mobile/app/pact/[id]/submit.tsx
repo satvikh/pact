@@ -38,9 +38,7 @@ export default function ProofScreen() {
   const [imageUrl, setImageUrl] = useState("");
   const [selectedDataUrl, setSelectedDataUrl] = useState<string | null>(null);
   const [previewUri, setPreviewUri] = useState("");
-  const [note, setNote] = useState(
-    "Shipped the core screens, wired the provider, and verified the state transitions.",
-  );
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const goBackToPact = () => {

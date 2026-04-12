@@ -31,11 +31,6 @@ export default function CircleDetailScreen() {
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const circle = typeof id === "string" ? circles.find((item) => item.id === id) : undefined;
   const goBackToCircles = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
     router.replace("/(tabs)" as any);
   };
 
