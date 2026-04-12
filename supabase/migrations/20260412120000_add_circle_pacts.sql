@@ -38,3 +38,16 @@ create unique index if not exists circle_invite_acceptances_invite_id_user_id_id
 
 create index if not exists circle_invite_acceptances_circle_id_idx
   on public.circle_invite_acceptances (circle_id, accepted_at desc);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'proof-evidence',
+  'proof-evidence',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/heic']
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
