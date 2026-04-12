@@ -1,7 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 
 import { supabase } from "../src/lib/supabase.js";
+import { env } from "../src/lib/env.js";
+import { solanaConnection } from "../src/modules/chain/solana.service.js";
 
 type DbUser = {
   id: string;
@@ -64,12 +67,10 @@ type DbVote = {
   decision: string;
 };
 
-type DbDemoBalance = {
+type SolanaWalletBalance = {
   wallet_address: string;
-  amount: number | string;
-  token_symbol: string;
-  token_mint_address: string;
-  environment: string;
+  sol: number | null;
+  warning?: string;
 };
 
 type OptionalTableResult<T> = {
@@ -116,6 +117,12 @@ const currency = (value: number): string =>
   new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
+  }).format(value);
+
+const solAmount = (value: number): string =>
+  new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 6,
   }).format(value);
 
 const dateTime = (value: string | null): string => {
@@ -168,13 +175,11 @@ const buildHtml = (input: {
   commitments: DbCommitment[];
   commitmentValidators: DbCommitmentValidator[];
   votes: DbVote[];
-  balances: DbDemoBalance[];
+  balances: SolanaWalletBalance[];
 }): string => {
   const usersById = new Map(input.users.map((user) => [user.id, user]));
   const walletsByUserId = new Map(input.wallets.map((wallet) => [wallet.user_id, wallet]));
-  const balancesByWallet = new Map(
-    input.balances.map((balance) => [balance.wallet_address, balance]),
-  );
+  const balancesByWallet = new Map(input.balances.map((balance) => [balance.wallet_address, balance]));
   const membersByCircleId = new Map<string, DbCircleMember[]>();
 
   for (const member of input.circleMembers) {
@@ -256,7 +261,11 @@ const buildHtml = (input: {
               : ""
           }
         </td>
-        <td>${balance ? `${currency(numberValue(balance.amount))} ${escapeHtml(balance.token_symbol)}` : "None"}</td>
+        <td>${
+          balance?.sol !== undefined && balance.sol !== null
+            ? `${solAmount(balance.sol)} SOL`
+            : "Unavailable"
+        }${balance?.warning ? `<small>${escapeHtml(balance.warning)}</small>` : ""}</td>
         <td>${createdCircles.length}</td>
         <td>${memberships.length}</td>
         <td>${deposits}/${memberships.length}</td>
@@ -485,7 +494,7 @@ const buildHtml = (input: {
             <th>User</th>
             <th>ID</th>
             <th>Wallet</th>
-            <th>Demo Balance</th>
+            <th>Solana Balance</th>
             <th>Created Circles</th>
             <th>Circle Memberships</th>
             <th>Deposits</th>
@@ -502,13 +511,43 @@ const buildHtml = (input: {
 </html>`;
 };
 
+const getSolanaBalances = async (
+  wallets: DbWallet[],
+): Promise<{ balances: SolanaWalletBalance[]; warnings: string[] }> => {
+  const balances: SolanaWalletBalance[] = [];
+  const warnings: string[] = [];
+
+  for (const wallet of wallets) {
+    try {
+      const publicKey = new PublicKey(wallet.public_key);
+      const lamports = await solanaConnection.getBalance(publicKey, "confirmed");
+      balances.push({
+        wallet_address: wallet.public_key,
+        sol: lamports / LAMPORTS_PER_SOL,
+      });
+    } catch (error) {
+      const warning = `${shortId(wallet.public_key)}: ${
+        error instanceof Error ? error.message : String(error)
+      }`;
+      warnings.push(`Solana balance lookup failed for ${warning}`);
+      balances.push({
+        wallet_address: wallet.public_key,
+        sol: null,
+        warning: "RPC lookup failed",
+      });
+    }
+  }
+
+  return { balances, warnings };
+};
+
 const main = async () => {
   const [users, wallets] = await Promise.all([
     queryRequired<DbUser>("users", "id,name,email,avatar_url,created_at"),
     queryRequired<DbWallet>("wallets", "id,user_id,public_key,created_at"),
   ]);
 
-  const [circles, circleMembers, commitments, commitmentValidators, votes, balances] = await Promise.all([
+  const [circles, circleMembers, commitments, commitmentValidators, votes, solanaBalances] = await Promise.all([
     queryOptional<DbCircle>(
       "circles",
       "id,creator_user_id,title,description,stake_amount,deadline,status,resolution_mode,onchain_circle_address,onchain_vault_address,created_at,resolved_at",
@@ -526,19 +565,17 @@ const main = async () => {
       "commitment_id,validator_id",
     ),
     queryOptional<DbVote>("votes", "commitment_id,validator_id,decision"),
-    queryOptional<DbDemoBalance>(
-      "demo_wallet_balances",
-      "wallet_address,amount,token_symbol,token_mint_address,environment",
-    ),
+    getSolanaBalances(wallets),
   ]);
 
   const warnings = [
+    `Solana RPC: ${env.SOLANA_RPC_URL}`,
     circles.warning,
     circleMembers.warning,
     commitments.warning,
     commitmentValidators.warning,
     votes.warning,
-    balances.warning,
+    ...solanaBalances.warnings,
   ].filter((warning): warning is string => Boolean(warning));
 
   const html = buildHtml({
@@ -551,7 +588,7 @@ const main = async () => {
     commitments: commitments.rows,
     commitmentValidators: commitmentValidators.rows,
     votes: votes.rows,
-    balances: balances.rows,
+    balances: solanaBalances.balances,
   });
 
   mkdirSync(path.dirname(outputPath), { recursive: true });
