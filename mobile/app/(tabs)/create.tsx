@@ -49,6 +49,12 @@ export default function CreateScreen() {
     }
   }, [circles, selectedCircleId]);
 
+  useEffect(() => {
+    if (!isLoading && circles.length === 0 && mode === "pact") {
+      setMode("circle");
+    }
+  }, [circles.length, isLoading, mode]);
+
   const selectedCircle = circles.find((circle) => circle.id === selectedCircleId);
   const validatorCount = selectedCircle
     ? selectedCircle.members.filter((member) => member.userId !== currentUser?.id).length
@@ -180,7 +186,11 @@ export default function CreateScreen() {
           </View>
           {renderError()}
           <View style={{ marginTop: 32 }}>
-            <CTA label="CREATE CIRCLE" onPress={handleCreateCircle} disabled={isSubmitting || !currentUser} />
+            <CTA
+              label={currentUser ? "CREATE CIRCLE" : "LOADING ACCOUNT"}
+              onPress={handleCreateCircle}
+              disabled={isSubmitting || !currentUser}
+            />
           </View>
         </FadeUp>
       ) : null}
@@ -211,10 +221,13 @@ export default function CreateScreen() {
             {isLoading ? (
               <NoticeCard title="Loading circles" body="Hydrating your circles and pact roster." />
             ) : circles.length === 0 ? (
-              <NoticeCard
-                title="Create a circle first"
-                body="Pacts now live inside circles so members can validate each other."
-              />
+              <View style={{ gap: 16 }}>
+                <NoticeCard
+                  title="Create a circle first"
+                  body="Pacts now live inside circles so members can validate each other."
+                />
+                <CTA label="CREATE A CIRCLE" onPress={() => setMode("circle")} />
+              </View>
             ) : (
               <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
                 {circles.map((circle) => (

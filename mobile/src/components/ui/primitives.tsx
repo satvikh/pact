@@ -19,10 +19,10 @@ export function BouncyPressable({ children, onPress, style, disabled }: { childr
   return (
     <Pressable
       disabled={disabled}
+      onPress={onPress}
       onPressIn={() => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true, speed: 40 }).start()}
       onPressOut={() => {
         Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 5 }).start();
-        if (onPress) onPress();
       }}
     >
       <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>

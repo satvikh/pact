@@ -12,36 +12,88 @@ import type {
 
 const commitmentColumns =
   "id,circle_id,creator_id,title,description,stake_amount,token_symbol,token_mint_address,environment,deadline,proof_type,status,escrow_mode,escrow_reference,resolution_rule,created_at,updated_at";
+const legacyCommitmentColumns =
+  "id,creator_id,title,description,stake_amount,token_symbol,token_mint_address,environment,deadline,proof_type,status,escrow_mode,escrow_reference,resolution_rule,created_at,updated_at";
+let circleIdColumnMissing = false;
+
+const isMissingCircleIdColumn = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error as { code?: unknown }).code === "42703" &&
+  "message" in error &&
+  typeof (error as { message?: unknown }).message === "string" &&
+  (error as { message: string }).message.includes("circle_id");
+
+const selectedCommitmentColumns = () =>
+  circleIdColumnMissing ? legacyCommitmentColumns : commitmentColumns;
+
+const normalizeCommitment = (data: unknown): DbCommitment => {
+  const commitment = data as Omit<DbCommitment, "circle_id"> & {
+    circle_id?: string | null;
+  };
+
+  return {
+    ...commitment,
+    circle_id: commitment.circle_id ?? null,
+  };
+};
+
+const normalizeCommitments = (data: unknown[] | null): DbCommitment[] =>
+  (data ?? []).map(normalizeCommitment);
 
 export const createCommitmentRecord = async (
   input: CreateCommitmentInput,
 ): Promise<DbCommitment> => {
-  const { data, error } = await supabase
+  const insertPayload: Record<string, unknown> = circleIdColumnMissing
+    ? {
+        creator_id: input.creatorId,
+        title: input.title,
+        description: input.description ?? null,
+        stake_amount: input.stakeAmount,
+        token_symbol: input.tokenSymbol,
+        token_mint_address: input.tokenMintAddress,
+        environment: input.environment,
+        deadline: input.deadline,
+        proof_type: input.proofType,
+        status: "awaiting_proof",
+        escrow_mode: env.ESCROW_MODE,
+        escrow_reference: null,
+        resolution_rule: "majority_approval",
+      }
+    : {
+        creator_id: input.creatorId,
+        circle_id: input.circleId,
+        title: input.title,
+        description: input.description ?? null,
+        stake_amount: input.stakeAmount,
+        token_symbol: input.tokenSymbol,
+        token_mint_address: input.tokenMintAddress,
+        environment: input.environment,
+        deadline: input.deadline,
+        proof_type: input.proofType,
+        status: "awaiting_proof",
+        escrow_mode: env.ESCROW_MODE,
+        escrow_reference: null,
+        resolution_rule: "majority_approval",
+      };
+
+  const { data, error } = await (supabase as any)
     .from("commitments")
-    .insert({
-      creator_id: input.creatorId,
-      circle_id: input.circleId,
-      title: input.title,
-      description: input.description ?? null,
-      stake_amount: input.stakeAmount,
-      token_symbol: input.tokenSymbol,
-      token_mint_address: input.tokenMintAddress,
-      environment: input.environment,
-      deadline: input.deadline,
-      proof_type: input.proofType,
-      status: "awaiting_proof",
-      escrow_mode: env.ESCROW_MODE,
-      escrow_reference: null,
-      resolution_rule: "majority_approval",
-    })
-    .select(commitmentColumns)
+    .insert(insertPayload)
+    .select(selectedCommitmentColumns())
     .single();
 
   if (error) {
+    if (!circleIdColumnMissing && isMissingCircleIdColumn(error)) {
+      circleIdColumnMissing = true;
+      return createCommitmentRecord(input);
+    }
+
     throw error;
   }
 
-  return data as DbCommitment;
+  return normalizeCommitment(data);
 };
 
 export const updateCommitmentRecord = async (
@@ -51,37 +103,47 @@ export const updateCommitmentRecord = async (
     escrow_reference: string | null;
   }>,
 ): Promise<DbCommitment> => {
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("commitments")
     .update({
       ...patch,
       updated_at: new Date().toISOString(),
     })
     .eq("id", commitmentId)
-    .select(commitmentColumns)
+    .select(selectedCommitmentColumns())
     .single();
 
   if (error) {
+    if (!circleIdColumnMissing && isMissingCircleIdColumn(error)) {
+      circleIdColumnMissing = true;
+      return updateCommitmentRecord(commitmentId, patch);
+    }
+
     throw error;
   }
 
-  return data as DbCommitment;
+  return normalizeCommitment(data);
 };
 
 export const findCommitmentById = async (
   commitmentId: string,
 ): Promise<DbCommitment | null> => {
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("commitments")
-    .select(commitmentColumns)
+    .select(selectedCommitmentColumns())
     .eq("id", commitmentId)
     .maybeSingle();
 
   if (error) {
+    if (!circleIdColumnMissing && isMissingCircleIdColumn(error)) {
+      circleIdColumnMissing = true;
+      return findCommitmentById(commitmentId);
+    }
+
     throw error;
   }
 
-  return data as DbCommitment | null;
+  return data ? normalizeCommitment(data) : null;
 };
 
 export const deleteCommitmentById = async (commitmentId: string): Promise<void> => {
@@ -97,9 +159,9 @@ export const listCommitmentRecords = async (filters: {
   status?: CommitmentStatus;
   circleId?: string;
 }): Promise<DbCommitment[]> => {
-  let query = supabase
+  let query = (supabase as any)
     .from("commitments")
-    .select(commitmentColumns)
+    .select(selectedCommitmentColumns())
     .order("created_at", { ascending: false });
 
   if (filters.creatorId) {
@@ -110,17 +172,22 @@ export const listCommitmentRecords = async (filters: {
     query = query.eq("status", filters.status);
   }
 
-  if (filters.circleId) {
+  if (filters.circleId && !circleIdColumnMissing) {
     query = query.eq("circle_id", filters.circleId);
   }
 
   const { data, error } = await query;
 
   if (error) {
+    if (!circleIdColumnMissing && isMissingCircleIdColumn(error)) {
+      circleIdColumnMissing = true;
+      return listCommitmentRecords(filters);
+    }
+
     throw error;
   }
 
-  return (data ?? []) as DbCommitment[];
+  return normalizeCommitments(data);
 };
 
 export const findCommitmentsByIds = async (
@@ -132,9 +199,9 @@ export const findCommitmentsByIds = async (
     return [];
   }
 
-  let query = supabase
+  let query = (supabase as any)
     .from("commitments")
-    .select(commitmentColumns)
+    .select(selectedCommitmentColumns())
     .in("id", commitmentIds)
     .order("created_at", { ascending: false });
 
@@ -142,17 +209,22 @@ export const findCommitmentsByIds = async (
     query = query.eq("status", status);
   }
 
-  if (circleId) {
+  if (circleId && !circleIdColumnMissing) {
     query = query.eq("circle_id", circleId);
   }
 
   const { data, error } = await query;
 
   if (error) {
+    if (!circleIdColumnMissing && isMissingCircleIdColumn(error)) {
+      circleIdColumnMissing = true;
+      return findCommitmentsByIds(commitmentIds, status, circleId);
+    }
+
     throw error;
   }
 
-  return (data ?? []) as DbCommitment[];
+  return normalizeCommitments(data);
 };
 
 export const createCommitmentValidators = async (
