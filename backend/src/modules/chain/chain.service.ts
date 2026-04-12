@@ -35,6 +35,7 @@ import type {
   TokenBalance,
 } from "./chain.types.js";
 
+
 const DEMO_TOKEN_DECIMALS = 6;
 const PLACEHOLDER_MINT = "DEMO_USDC_MOCK_MINT";
 const SOL_USD_PRICE = 150;
