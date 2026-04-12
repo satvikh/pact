@@ -4,7 +4,7 @@ import { env } from "../../lib/env.js";
 import { badRequest, internal } from "../../lib/errors.js";
 import { supabase } from "../../lib/supabase.js";
 
-const MAX_PROOF_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PROOF_IMAGE_BYTES = 3 * 1024 * 1024;
 export const PROOF_IMAGE_UPLOAD_BODY_LIMIT_BYTES =
   Math.ceil((MAX_PROOF_IMAGE_BYTES * 4) / 3) + 1024 * 16;
 const dataImagePattern = /^data:(image\/(?:jpeg|png|webp|heic));base64,([a-z0-9+/=\s]+)$/i;
@@ -29,7 +29,7 @@ export const uploadProofDataImage = async (input: {
   const bytes = Buffer.from(match[2].replace(/\s/g, ""), "base64");
 
   if (bytes.length === 0 || bytes.length > MAX_PROOF_IMAGE_BYTES) {
-    throw badRequest("Proof image must be between 1 byte and 5MB", {
+    throw badRequest("Proof image must be between 1 byte and 3MB", {
       maxBytes: MAX_PROOF_IMAGE_BYTES,
     });
   }

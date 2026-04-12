@@ -1,4 +1,5 @@
 import { badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
+import { env } from "../../lib/env.js";
 import {
   createCircleMember,
   findCircleMemberByCircleIdAndUserId,
@@ -24,6 +25,9 @@ const INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const INVITE_CODE_LENGTH = 4;
 const INVITE_CODE_MAX_ATTEMPTS = 5;
 const MAX_CIRCLE_MEMBERS = 24;
+
+const buildShareLink = (inviteCode: string) =>
+  `${env.FRONTEND_BASE_URL.replace(/\/+$/, "")}/invite/${encodeURIComponent(inviteCode)}`;
 
 const generateInviteCode = () => {
   let code = "";
@@ -111,11 +115,11 @@ export const createInviteForCircle = async (
 
   const existingInvite = await findPendingCircleInvite({ circleId, role: input.role });
   if (existingInvite) {
-    return {
-      inviteId: existingInvite.id,
-      inviteCode: existingInvite.invite_code,
-      shareLink: `pact://invite/${existingInvite.invite_code}`,
-    };
+      return {
+        inviteId: existingInvite.id,
+        inviteCode: existingInvite.invite_code,
+        shareLink: buildShareLink(existingInvite.invite_code),
+      };
   }
 
   for (let attempt = 1; attempt <= INVITE_CODE_MAX_ATTEMPTS; attempt += 1) {
@@ -132,7 +136,7 @@ export const createInviteForCircle = async (
       return {
         inviteId: invite.id,
         inviteCode: invite.invite_code,
-        shareLink: `pact://invite/${invite.invite_code}`,
+        shareLink: buildShareLink(invite.invite_code),
       };
     } catch (error) {
       if (isUniqueViolation(error) && attempt < INVITE_CODE_MAX_ATTEMPTS) {

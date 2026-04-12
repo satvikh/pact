@@ -1,9 +1,10 @@
-import { Redirect } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 import { AuthScreen } from "../src/auth/AuthScreen";
 import { usePactAuth } from "../src/auth/PactAuthProvider";
 
 export default function LoginPage() {
+  const { redirectTo } = useLocalSearchParams<{ redirectTo?: string }>();
   const { isLoading, isSignedIn } = usePactAuth();
 
   if (isLoading) {
@@ -11,7 +12,9 @@ export default function LoginPage() {
   }
 
   if (isSignedIn) {
-    return <Redirect href="/(tabs)" />;
+    const nextHref =
+      typeof redirectTo === "string" && redirectTo.startsWith("/") ? redirectTo : "/(tabs)";
+    return <Redirect href={nextHref} />;
   }
 
   return <AuthScreen />;

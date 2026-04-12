@@ -29,6 +29,7 @@ export default function CircleDetailScreen() {
   const { id } = useLocalSearchParams();
   const { circles, commitments, createCircleInvite, people } = useAppData();
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const circle = typeof id === "string" ? circles.find((item) => item.id === id) : undefined;
@@ -65,6 +66,7 @@ export default function CircleDetailScreen() {
     try {
       const invite = await createCircleInvite(circle.id);
       setInviteCode(invite.inviteCode);
+      setInviteLink(invite.shareLink);
     } catch (error) {
       setInviteError(error instanceof Error ? error.message : "Could not create invite");
     } finally {
@@ -117,6 +119,16 @@ export default function CircleDetailScreen() {
           >
             <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 8 }]}>SHARE THIS CODE</Text>
             <Text style={[TYPO.dataXl, { color: OB.accent }]}>{inviteCode}</Text>
+            {inviteLink ? (
+              <Text
+                style={[
+                  TYPO.small,
+                  { color: OB.textMuted, marginTop: 12, textAlign: "center" },
+                ]}
+              >
+                {inviteLink}
+              </Text>
+            ) : null}
           </View>
         ) : null}
         <CTA

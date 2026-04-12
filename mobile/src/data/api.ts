@@ -49,6 +49,22 @@ const fetchJson = async <T>(
   return (await response.json()) as T;
 };
 
+export const fetchInvitePreviewPublic = async (code: string): Promise<InvitePreviewDto> => {
+  const response = await fetch(`${apiBaseUrl}/invites/${encodeURIComponent(code)}`);
+  const body = (await response.json().catch(() => null)) as
+    | InvitePreviewDto
+    | { error?: { message?: string } }
+    | null;
+
+  if (!response.ok) {
+    throw new Error(
+      body && "error" in body ? body.error?.message ?? "Invite not found" : "Invite not found",
+    );
+  }
+
+  return body as InvitePreviewDto;
+};
+
 export const createApiAdapter = (
   getAccessToken: () => Promise<string>,
 ): DataSourceAdapter => {

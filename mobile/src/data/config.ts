@@ -1,5 +1,5 @@
 export const apiBaseUrl =
-  process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:5001";
+  process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "https://pact-black.vercel.app";
 
 export const mobileContractDefaults = {
   tokenSymbol: process.env.EXPO_PUBLIC_TOKEN_SYMBOL ?? "DEMO_USDC",

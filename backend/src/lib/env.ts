@@ -18,6 +18,11 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
   PROOF_STORAGE_BUCKET: z.string().trim().min(1).default("proof-evidence"),
+  FRONTEND_BASE_URL: z
+    .string()
+    .trim()
+    .url()
+    .default("https://pact-front.vercel.app"),
   ESCROW_MODE: z.enum(["mocked", "spl_token"]).default("mocked"),
   ENABLE_DEV_ROUTES: z
     .preprocess((value) => value ?? "false", z.string())
@@ -44,6 +49,7 @@ export const env = {
   SUPABASE_URL: parsedEnv.SUPABASE_URL,
   SUPABASE_SECRET_KEY: parsedEnv.SUPABASE_SECRET_KEY,
   PROOF_STORAGE_BUCKET: parsedEnv.PROOF_STORAGE_BUCKET,
+  FRONTEND_BASE_URL: parsedEnv.FRONTEND_BASE_URL,
   ESCROW_MODE: parsedEnv.ESCROW_MODE,
   ENABLE_DEV_ROUTES: parsedEnv.ENABLE_DEV_ROUTES,
   TOKEN_SYMBOL: "DEMO_USDC" as const,

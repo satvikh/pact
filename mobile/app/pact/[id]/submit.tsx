@@ -17,6 +17,7 @@ import { useAppData } from "../../../src/data/provider";
 import { canSubmitProof, formatCurrency } from "../../../src/data/selectors";
 
 const supportedImageMimeTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/heic"]);
+const MAX_UPLOAD_IMAGE_BYTES = 3 * 1024 * 1024;
 
 const normalizeImageMimeType = (mimeType?: string | null) => {
   if (!mimeType) {
@@ -88,7 +89,7 @@ export default function ProofScreen() {
       mediaTypes: ["images"],
       allowsEditing: false,
       base64: true,
-      quality: 0.82,
+      quality: 0.65,
     });
 
     if (result.canceled || !result.assets[0]) {
@@ -104,6 +105,12 @@ export default function ProofScreen() {
 
     if (!asset.base64) {
       setError("Could not read that image. Try choosing a smaller JPEG or PNG.");
+      return;
+    }
+
+    const estimatedBytes = Math.floor((asset.base64.length * 3) / 4);
+    if (estimatedBytes > MAX_UPLOAD_IMAGE_BYTES) {
+      setError("Choose an image under roughly 3MB after compression for web uploads.");
       return;
     }
 

@@ -21,6 +21,7 @@ function AppNavigator() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="invite/[code]" options={{ headerShown: false }} />
       </Stack>
     );
   }
@@ -39,6 +40,7 @@ function AppNavigator() {
       <Stack.Screen name="pact/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="pact/[id]/submit" options={{ headerShown: false }} />
       <Stack.Screen name="pact/[id]/vote" options={{ headerShown: false }} />
+      <Stack.Screen name="invite/[code]" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />
     </Stack>
   );

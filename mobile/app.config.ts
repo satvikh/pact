@@ -25,8 +25,8 @@ export default () => ({
       },
     },
     web: {
-      favicon: "./assets/favicon.png",
       bundler: "metro",
+      output: "single",
     },
     plugins: ["expo-router"],
     experiments: {
@@ -38,7 +38,7 @@ export default () => ({
         process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_KEY ?? "",
       supabaseKey:
         process.env.EXPO_PUBLIC_SUPABASE_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
-      apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:5001",
+      apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://pact-black.vercel.app",
     },
   },
 });
