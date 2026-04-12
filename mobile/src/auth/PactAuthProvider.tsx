@@ -1,0 +1,174 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useAuth0 } from "react-native-auth0";
+
+import { fetchCurrentUser, type CurrentUserResponse } from "./api";
+import { authConfig, isAuthConfigured } from "./config";
+
+type PactAuthContextValue = {
+  currentUser: CurrentUserResponse | null;
+  error: string | null;
+  isConfigured: boolean;
+  isLoading: boolean;
+  isSignedIn: boolean;
+  login: () => Promise<void>;
+  logout: () => Promise<void>;
+  refreshCurrentUser: () => Promise<void>;
+};
+
+const PactAuthContext = createContext<PactAuthContextValue | null>(null);
+
+const normalizeError = (error: unknown): string => {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof (error as { message?: unknown }).message === "string"
+  ) {
+    return (error as { message: string }).message;
+  }
+
+  return "Something went wrong while contacting Auth0";
+};
+
+export const PactAuthProvider = ({
+  children,
+}: {
+  children: React.ReactNode;
+}) => {
+  const { authorize, clearSession, getCredentials, hasValidCredentials, isLoading, user } =
+    useAuth0();
+  const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+
+  const refreshCurrentUser = async () => {
+    if (!isAuthConfigured) {
+      setCurrentUser(null);
+      setError(null);
+      setIsBootstrapping(false);
+      return;
+    }
+
+    try {
+      const credentials = await getCredentials();
+      const me = await fetchCurrentUser(credentials.accessToken);
+      setCurrentUser(me);
+      setError(null);
+    } catch (refreshError) {
+      setCurrentUser(null);
+      setError(normalizeError(refreshError));
+      throw refreshError;
+    } finally {
+      setIsBootstrapping(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const bootstrap = async () => {
+      if (isLoading) {
+        return;
+      }
+
+      if (!isAuthConfigured) {
+        if (!cancelled) {
+          setCurrentUser(null);
+          setError(null);
+          setIsBootstrapping(false);
+        }
+        return;
+      }
+
+      try {
+        const hasCredentials = user ? true : await hasValidCredentials();
+        if (!hasCredentials) {
+          if (!cancelled) {
+            setCurrentUser(null);
+            setError(null);
+            setIsBootstrapping(false);
+          }
+          return;
+        }
+
+        const credentials = await getCredentials();
+        const me = await fetchCurrentUser(credentials.accessToken);
+        if (!cancelled) {
+          setCurrentUser(me);
+          setError(null);
+          setIsBootstrapping(false);
+        }
+      } catch (bootstrapError) {
+        if (!cancelled) {
+          setCurrentUser(null);
+          setError(normalizeError(bootstrapError));
+          setIsBootstrapping(false);
+        }
+      }
+    };
+
+    void bootstrap();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [getCredentials, hasValidCredentials, isLoading, user]);
+
+  const login = async () => {
+    setIsBootstrapping(true);
+    setError(null);
+
+    try {
+      await authorize({
+        audience: authConfig.auth0Audience,
+        scope: "openid profile email offline_access",
+      });
+      await refreshCurrentUser();
+    } catch (loginError) {
+      setIsBootstrapping(false);
+      const message = normalizeError(loginError);
+      if (message !== "a0.session.user_cancelled") {
+        setError(message);
+      }
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await clearSession();
+    } catch (logoutError) {
+      const message = normalizeError(logoutError);
+      if (message !== "a0.session.user_cancelled") {
+        setError(message);
+      }
+    } finally {
+      setCurrentUser(null);
+      setIsBootstrapping(false);
+    }
+  };
+
+  const value = useMemo<PactAuthContextValue>(
+    () => ({
+      currentUser,
+      error,
+      isConfigured: isAuthConfigured,
+      isLoading: isLoading || isBootstrapping,
+      isSignedIn: Boolean(currentUser),
+      login,
+      logout,
+      refreshCurrentUser,
+    }),
+    [currentUser, error, isBootstrapping, isLoading],
+  );
+
+  return <PactAuthContext.Provider value={value}>{children}</PactAuthContext.Provider>;
+};
+
+export const usePactAuth = () => {
+  const context = useContext(PactAuthContext);
+  if (!context) {
+    throw new Error("usePactAuth must be used within PactAuthProvider");
+  }
+
+  return context;
+};

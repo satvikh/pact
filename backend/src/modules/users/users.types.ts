@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-export const bootstrapUserBodySchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(120),
-  email: z.string().trim().email().max(255).transform((email) => email.toLowerCase()),
-  avatarUrl: z.string().trim().url().nullable().optional(),
-});
-
-export const getUserWalletParamsSchema = z.object({
-  userId: z.string().uuid(),
-});
-
-export type BootstrapUserBody = z.infer<typeof bootstrapUserBodySchema>;
-export type GetUserWalletParams = z.infer<typeof getUserWalletParamsSchema>;
-
 export type UserDto = {
   id: string;
   name: string;
@@ -30,17 +17,9 @@ export type WalletDto = {
   escrowMode?: string;
 };
 
-export type BootstrapUserResponse = {
-  user: UserDto;
-  wallet: WalletDto;
-};
-
-export type GetUserWalletResponse = {
-  wallet: Required<WalletDto>;
-};
-
 export type DbUser = {
   id: string;
+  auth0_sub: string | null;
   name: string;
   email: string;
   avatar_url: string | null;

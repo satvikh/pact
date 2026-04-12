@@ -9,12 +9,10 @@ import {
 import {
   createCircleBodySchema,
   getCircleParamsSchema,
-  listCirclesQuerySchema,
   type CreateCircleBody,
   type CreateCircleResponse,
   type GetCircleParams,
   type GetCircleResponse,
-  type ListCirclesQuery,
   type ListCirclesResponse,
 } from "./circles.types.js";
 
@@ -22,7 +20,10 @@ export const registerCircleRoutes = async (app: FastifyInstance) => {
   app.post<{
     Body: CreateCircleBody;
     Reply: CreateCircleResponse | ErrorResponse;
-  }>("/circles", async (request, reply) => {
+  }>(
+    "/circles",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
     const parsedBody = createCircleBodySchema.safeParse(request.body);
 
     if (!parsedBody.success) {
@@ -32,44 +33,43 @@ export const registerCircleRoutes = async (app: FastifyInstance) => {
       return reply.status(statusCode).send(body);
     }
 
-    const response = await createCircleWithMembers(parsedBody.data);
+    const response = await createCircleWithMembers(parsedBody.data, request.currentUser!.id);
 
     return reply.status(201).send(response);
-  });
+    },
+  );
 
   app.get<{
-    Querystring: ListCirclesQuery;
     Reply: ListCirclesResponse | ErrorResponse;
-  }>("/circles", async (request, reply) => {
-    const parsedQuery = listCirclesQuerySchema.safeParse(request.query);
+  }>(
+    "/circles",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const response = await listCirclesForUser(request.currentUser!.id);
 
-    if (!parsedQuery.success) {
-      const { statusCode, body } = toErrorResponse(
-        badRequest("Request validation failed", parsedQuery.error.flatten()),
-      );
-      return reply.status(statusCode).send(body);
-    }
-
-    const response = await listCirclesForUser(parsedQuery.data.userId);
-
-    return reply.send(response);
-  });
+      return reply.send(response);
+    },
+  );
 
   app.get<{
     Params: GetCircleParams;
     Reply: GetCircleResponse | ErrorResponse;
-  }>("/circles/:circleId", async (request, reply) => {
-    const parsedParams = getCircleParamsSchema.safeParse(request.params);
+  }>(
+    "/circles/:circleId",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const parsedParams = getCircleParamsSchema.safeParse(request.params);
 
-    if (!parsedParams.success) {
-      const { statusCode, body } = toErrorResponse(
-        badRequest("Request validation failed", parsedParams.error.flatten()),
-      );
-      return reply.status(statusCode).send(body);
-    }
+      if (!parsedParams.success) {
+        const { statusCode, body } = toErrorResponse(
+          badRequest("Request validation failed", parsedParams.error.flatten()),
+        );
+        return reply.status(statusCode).send(body);
+      }
 
-    const response = await getCircleById(parsedParams.data.circleId);
+      const response = await getCircleById(parsedParams.data.circleId, request.currentUser!.id);
 
-    return reply.send(response);
-  });
+      return reply.send(response);
+    },
+  );
 };

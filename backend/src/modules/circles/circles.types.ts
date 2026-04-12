@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 export const circleRoleSchema = z.enum(["creator", "validator", "member"]);
+export const invitedCircleRoleSchema = z.enum(["validator", "member"]);
 export const circleResolutionModeSchema = z.enum(["vote", "deadline"]);
 
 export const createCircleBodySchema = z.object({
-  creatorUserId: z.string().uuid(),
   title: z.string().trim().min(1, "Title is required").max(160),
   description: z.string().trim().max(1000).nullable().optional(),
   stakeAmount: z.number().positive(),
@@ -14,15 +14,11 @@ export const createCircleBodySchema = z.object({
     .array(
       z.object({
         userId: z.string().uuid(),
-        role: circleRoleSchema,
+        role: invitedCircleRoleSchema,
       }),
     )
-    .min(2)
-    .max(4),
-});
-
-export const listCirclesQuerySchema = z.object({
-  userId: z.string().uuid(),
+    .min(1)
+    .max(3),
 });
 
 export const getCircleParamsSchema = z.object({
@@ -30,9 +26,9 @@ export const getCircleParamsSchema = z.object({
 });
 
 export type CircleRole = z.infer<typeof circleRoleSchema>;
+export type InvitedCircleRole = z.infer<typeof invitedCircleRoleSchema>;
 export type CircleResolutionMode = z.infer<typeof circleResolutionModeSchema>;
 export type CreateCircleBody = z.infer<typeof createCircleBodySchema>;
-export type ListCirclesQuery = z.infer<typeof listCirclesQuerySchema>;
 export type GetCircleParams = z.infer<typeof getCircleParamsSchema>;
 
 export type CircleMemberDto = {

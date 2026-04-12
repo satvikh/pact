@@ -15,9 +15,9 @@ export const environmentSchema = z.enum(["devnet", "localnet"]);
 export const escrowModeSchema = z.enum(["mocked", "spl_token"]);
 export const resolutionRuleSchema = z.literal("majority_approval");
 export const proofTypeSchema = z.literal("screenshot");
+export const commitmentListScopeSchema = z.enum(["creator", "validator", "all"]);
 
 export const createCommitmentBodySchema = z.object({
-  creatorId: z.string().uuid(),
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(1000).nullable().optional(),
   stakeAmount: z.number().positive().max(env.MAX_DEMO_STAKE_AMOUNT),
@@ -31,8 +31,7 @@ export const createCommitmentBodySchema = z.object({
 });
 
 export const listCommitmentsQuerySchema = z.object({
-  creatorId: z.string().uuid().optional(),
-  validatorId: z.string().uuid().optional(),
+  scope: commitmentListScopeSchema.default("all"),
   status: commitmentStatusSchema.optional(),
 });
 
@@ -46,7 +45,6 @@ export const submitProofBodySchema = z.object({
 });
 
 export const castVoteBodySchema = z.object({
-  validatorId: z.string().uuid(),
   decision: voteDecisionSchema,
 });
 
@@ -56,7 +54,11 @@ export type CommitmentEnvironment = z.infer<typeof environmentSchema>;
 export type CommitmentEscrowMode = z.infer<typeof escrowModeSchema>;
 export type ResolutionRule = z.infer<typeof resolutionRuleSchema>;
 export type ProofType = z.infer<typeof proofTypeSchema>;
+export type CommitmentListScope = z.infer<typeof commitmentListScopeSchema>;
 export type CreateCommitmentBody = z.infer<typeof createCommitmentBodySchema>;
+export type CreateCommitmentInput = CreateCommitmentBody & {
+  creatorId: string;
+};
 export type ListCommitmentsQuery = z.infer<typeof listCommitmentsQuerySchema>;
 export type CommitmentIdParams = z.infer<typeof commitmentIdParamsSchema>;
 export type SubmitProofBody = z.infer<typeof submitProofBodySchema>;

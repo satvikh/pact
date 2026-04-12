@@ -1,4 +1,4 @@
-import { badRequest, conflict, internal, notFound } from "../../lib/errors.js";
+import { badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
 import {
   createCircle,
   deleteCircleById,
@@ -49,26 +49,8 @@ const validateCreateCircleBusinessRules = (input: CreateCircleBody) => {
   const memberUserIds = input.members.map((member) => member.userId);
   const uniqueMemberUserIds = new Set(memberUserIds);
 
-  if (!uniqueMemberUserIds.has(input.creatorUserId)) {
-    throw badRequest("Members must include the creatorUserId", {
-      creatorUserId: input.creatorUserId,
-    });
-  }
-
   if (uniqueMemberUserIds.size !== memberUserIds.length) {
     throw conflict("A user cannot appear twice in the same circle");
-  }
-
-  const creatorRoleMembers = input.members.filter((member) => member.role === "creator");
-
-  if (creatorRoleMembers.length !== 1) {
-    throw badRequest("Members must include exactly one creator role");
-  }
-
-  if (creatorRoleMembers[0]?.userId !== input.creatorUserId) {
-    throw badRequest("The creator role must belong to creatorUserId", {
-      creatorUserId: input.creatorUserId,
-    });
   }
 };
 
@@ -85,19 +67,35 @@ const assertUsersExist = async (userIds: string[]) => {
 
 export const createCircleWithMembers = async (
   input: CreateCircleBody,
+  creatorUserId: string,
 ): Promise<GetCircleResponse> => {
   validateCreateCircleBusinessRules(input);
   await assertUsersExist([
-    input.creatorUserId,
+    creatorUserId,
     ...input.members.map((member) => member.userId),
   ]);
+
+  if (input.members.some((member) => member.userId === creatorUserId)) {
+    throw badRequest("Creator should not be repeated in invited members", {
+      creatorUserId,
+    });
+  }
 
   let circle: DbCircle | null = null;
 
   try {
-    circle = await createCircle(input);
+    circle = await createCircle({
+      ...input,
+      creatorUserId,
+    });
     const members = await createCircleMembers(
-      input.members.map((member) => ({
+      [
+        {
+          userId: creatorUserId,
+          role: "creator" as const,
+        },
+        ...input.members,
+      ].map((member) => ({
         circleId: circle!.id,
         userId: member.userId,
         role: member.role,
@@ -139,7 +137,10 @@ export const listCirclesForUser = async (
   };
 };
 
-export const getCircleById = async (circleId: string): Promise<GetCircleResponse> => {
+export const getCircleById = async (
+  circleId: string,
+  userId: string,
+): Promise<GetCircleResponse> => {
   const circle = await findCircleById(circleId);
 
   if (!circle) {
@@ -147,6 +148,9 @@ export const getCircleById = async (circleId: string): Promise<GetCircleResponse
   }
 
   const members = await findCircleMembersByCircleId(circle.id);
+  if (!members.some((member) => member.user_id === userId)) {
+    throw forbidden("Only circle members can view this circle", { circleId });
+  }
 
   return { circle: toCircleDto(circle, members) };
 };

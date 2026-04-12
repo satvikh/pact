@@ -4,11 +4,12 @@ import Fastify from "fastify";
 import { env } from "./lib/env.js";
 import { toErrorResponse } from "./lib/errors.js";
 import { supabase } from "./lib/supabase.js";
+import { registerAuthPlugin } from "./modules/auth/auth.plugin.js";
+import { registerAuthRoutes } from "./modules/auth/auth.routes.js";
 import { chainService } from "./modules/chain/chain.service.js";
 import { registerCommitmentRoutes } from "./modules/commitments/commitment.routes.js";
 import { registerCircleRoutes } from "./modules/circles/circles.routes.js";
 import { registerDevRoutes } from "./modules/dev/dev.routes.js";
-import { registerUserRoutes } from "./modules/users/users.routes.js";
 import { registerWalletRoutes } from "./modules/wallets/wallets.routes.js";
 
 export const buildServer = async () => {
@@ -20,7 +21,8 @@ export const buildServer = async () => {
     origin: true,
   });
 
-  await registerUserRoutes(app);
+  await registerAuthPlugin(app);
+  await registerAuthRoutes(app);
   await registerWalletRoutes(app);
   await registerCircleRoutes(app);
   await registerCommitmentRoutes(app);

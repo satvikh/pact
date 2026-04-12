@@ -1,6 +1,6 @@
 import { badRequest, conflict, forbidden } from "../../lib/errors.js";
 import type {
-  CreateCommitmentBody,
+  CreateCommitmentInput,
   DbCommitment,
   DbCommitmentValidator,
   DbProofSubmission,
@@ -9,7 +9,7 @@ import type {
 
 const resolvedStatuses = new Set(["won", "lost", "cancelled"]);
 
-export const assertCanCreateCommitment = (input: CreateCommitmentBody): void => {
+export const assertCanCreateCommitment = (input: CreateCommitmentInput): void => {
   if (new Date(input.deadline).getTime() <= Date.now()) {
     throw badRequest("Deadline must be in the future", { deadline: input.deadline });
   }
@@ -46,6 +46,35 @@ export const assertCanSubmitProof = (
   if (!canSubmitProof(commitment, proof)) {
     throw conflict("Proof cannot be submitted in the current commitment status", {
       status: commitment.status,
+    });
+  }
+};
+
+export const assertCanViewCommitment = (
+  commitment: DbCommitment,
+  validators: DbCommitmentValidator[],
+  userId: string,
+): void => {
+  const isParticipant =
+    commitment.creator_id === userId ||
+    validators.some((validator) => validator.validator_id === userId);
+
+  if (!isParticipant) {
+    throw forbidden("Only commitment participants can view this commitment", {
+      commitmentId: commitment.id,
+      userId,
+    });
+  }
+};
+
+export const assertCommitmentCreator = (
+  commitment: DbCommitment,
+  userId: string,
+): void => {
+  if (commitment.creator_id !== userId) {
+    throw forbidden("Only the commitment creator can perform this action", {
+      commitmentId: commitment.id,
+      userId,
     });
   }
 };
