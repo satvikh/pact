@@ -2,7 +2,7 @@ import { chainService } from "../chain/chain.service.js";
 import { AppError, badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
 import { findUsersByIds } from "../users/users.repo.js";
 import { findCircleMembersByCircleId } from "../circles/circle-members.repo.js";
-import { findCircleById } from "../circles/circles.repo.js";
+import { findCircleById, updateCircleChainAddresses } from "../circles/circles.repo.js";
 import type { DbUser } from "../users/users.types.js";
 import { findWalletByUserId, findWalletsByUserIds } from "../wallets/wallets.repo.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
@@ -50,6 +50,38 @@ import type {
   UserSummaryDto,
   VoteDto,
 } from "./commitment.types.js";
+
+const mockedCircleAddress = (circleId: string): string => `mock-circle-${circleId}`;
+const mockedCircleVaultAddress = (circleId: string): string => `mock-vault-${circleId}`;
+
+const ensureCircleReadyForCommitments = async (
+  circle: NonNullable<Awaited<ReturnType<typeof findCircleById>>>,
+) => {
+  const chainConfig = chainService.getConfig();
+  const isReady =
+    circle.chain_sync_status === "synced" &&
+    Boolean(circle.onchain_circle_address) &&
+    Boolean(circle.onchain_vault_address);
+
+  if (isReady) {
+    return circle;
+  }
+
+  if (chainConfig.escrowMode === "mocked") {
+    return updateCircleChainAddresses(circle.id, {
+      onchainCircleAddress: circle.onchain_circle_address ?? mockedCircleAddress(circle.id),
+      onchainVaultAddress: circle.onchain_vault_address ?? mockedCircleVaultAddress(circle.id),
+      chainSyncStatus: "synced",
+      chainSyncError: null,
+    });
+  }
+
+  throw conflict("Circle wallet is not ready for pacts yet", {
+    circleId: circle.id,
+    chainSyncStatus: circle.chain_sync_status,
+    chainSyncError: circle.chain_sync_error,
+  });
+};
 
 const toUserSummary = (
   user: DbUser,
@@ -180,22 +212,12 @@ export const createCommitment = async (
   input: CreateCommitmentBody,
   creatorId: string,
 ): Promise<GetCommitmentResponse> => {
-  const circle = await findCircleById(input.circleId);
+  let circle = await findCircleById(input.circleId);
   if (!circle) {
     throw notFound("Circle not found", { circleId: input.circleId });
   }
 
-  if (
-    circle.chain_sync_status !== "synced" ||
-    !circle.onchain_circle_address ||
-    !circle.onchain_vault_address
-  ) {
-    throw conflict("Circle wallet is not ready for pacts yet", {
-      circleId: input.circleId,
-      chainSyncStatus: circle.chain_sync_status,
-      chainSyncError: circle.chain_sync_error,
-    });
-  }
+  circle = await ensureCircleReadyForCommitments(circle);
 
   const circleMembers = await findCircleMembersByCircleId(input.circleId);
   if (!circleMembers.some((member) => member.user_id === creatorId)) {

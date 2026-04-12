@@ -2,140 +2,201 @@
 
 Put money behind your word.
 
-Pact is a hackathon accountability app where users create commitments, lock a small demo
-stake, submit proof, and let a private circle of friends validate whether they followed
-through.
+Pact is a social accountability app for commitments with real stakes. A user creates a
+pact, names trusted validators, submits proof when the work is done, and the group votes
+on whether the commitment was kept.
 
-This repo is a monorepo with three parts:
+## What It Does
 
-- `mobile/`: Expo mobile client
-- `backend/`: Fastify API and business logic
-- `supabase/`: schema, local Supabase config, and migrations
+- Create commitments with a title, deadline, stake amount, and private validator group.
+- Organize commitments inside circles.
+- Authenticate with Supabase email/password.
+- Lock and track stake through the backend escrow layer.
+- Upload proof images for validator review.
+- Resolve commitments automatically when a voting majority is reached.
+- Show wallet, circle, validator, and commitment state in the mobile app.
 
-## Current Architecture
+## Repository Layout
 
-Pact now uses **Supabase Auth as the only login system**.
+```text
+pact/
+  backend/    Fastify API, Supabase service access, auth verification, escrow logic
+  mobile/     Expo Router app for iOS, Android, and web
+  supabase/   Local Supabase config and database migrations
+```
 
-- **Supabase Auth** handles signup, login, logout, sessions, and identity.
-- **Backend** verifies Supabase bearer tokens, resolves the authenticated app user, and
-  enforces protected business actions.
-- **Supabase** also remains the database and app-data layer for users, wallets, circles,
-  commitments, votes, proofs, and demo escrow state.
+## Architecture
 
-This repo uses the backend-centric architecture:
+Pact uses Supabase for identity and data storage, with the backend enforcing all protected
+business actions.
 
-1. The mobile app signs in with Supabase email/password.
-2. The mobile app sends a Supabase access token to the backend.
-3. The backend validates the token through Supabase Auth.
-4. The backend maps the Supabase auth user id to `public.users.supabase_auth_user_id`.
-5. The backend uses Supabase service-role access for business data.
+1. The mobile app signs in through Supabase Auth.
+2. Supabase returns a user session and access token.
+3. The mobile app sends that token to the Fastify backend.
+4. The backend verifies the token with Supabase Auth.
+5. The backend maps the Supabase identity to `public.users.supabase_auth_user_id`.
+6. The backend reads and writes business data with Supabase service-role access.
 
-## Identity Model
+The client never supplies trusted `userId`, `creatorId`, or `validatorId` values for
+protected actions. Those are derived from the authenticated token on the backend.
 
-Supabase Auth is the source of truth for identity.
+## Core Flow
 
-The app links Supabase auth identities to its own user table with:
+1. A signed-in user creates a pact and chooses 2 to 3 validators.
+2. The backend creates or checks the user wallet and records the escrow state.
+3. The pact enters `awaiting_proof`.
+4. The creator uploads proof and optional notes.
+5. The pact enters `awaiting_votes`.
+6. Assigned validators vote `approve` or `reject`.
+7. The backend resolves the pact as soon as approval or rejection has a majority.
+8. A `won` pact releases the stake; a `lost` pact forfeits it.
 
-- `public.users.id`: app user id
-- `public.users.supabase_auth_user_id`: durable Supabase identity link
+Resolved and cancelled commitments cannot receive more votes.
 
-The legacy `auth0_sub` column can be left in place temporarily during migration. The
-runtime no longer reads it, but preserving it avoids destructive auth cutovers while
-existing users move to Supabase.
+## Local Setup
 
-Authenticated user bootstrap works in this order:
+Install dependencies in each package:
 
-1. find user by `supabase_auth_user_id`
-2. if not found, find exact email match and backfill `supabase_auth_user_id`
-3. otherwise create a new app user row
-4. ensure the app wallet exists
+```bash
+cd backend
+npm install
 
-## Implemented Backend Endpoints
+cd ../mobile
+npm install
+```
 
-### Public
+Copy the environment examples:
+
+```bash
+cp backend/.env.example backend/.env
+cp mobile/.env.example mobile/.env
+```
+
+Set the Supabase values in both files. The backend needs the Supabase URL and service-role
+key. The mobile app needs the Supabase URL, anon key, and API base URL.
+
+For local development on the same machine, the mobile API URL can be:
+
+```text
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:5001
+```
+
+For Expo Go on a physical phone, use your computer's LAN IP instead:
+
+```text
+EXPO_PUBLIC_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:5001
+```
+
+`127.0.0.1` on a phone points at the phone itself, not your computer.
+
+## Running The App
+
+Start the backend:
+
+```bash
+cd backend
+npm run dev
+```
+
+Start the mobile app:
+
+```bash
+cd mobile
+npm run start
+```
+
+Useful mobile targets:
+
+```bash
+npm run ios
+npm run android
+npm run web
+```
+
+If the Expo QR code does not open on a phone, make sure the phone and computer are on the
+same network, the Metro URL is reachable from the phone, and the mobile API base URL uses
+the computer's LAN IP.
+
+## Supabase
+
+The `supabase/` folder contains the local configuration and migrations for users, wallets,
+circles, invites, commitments, proofs, votes, and storage.
+
+Backend scripts:
+
+```bash
+cd backend
+npm run supabase:start
+npm run supabase:reset
+npm run supabase:stop
+```
+
+Use `supabase db reset` through the package script when you want to rebuild local schema
+from migrations.
+
+## Backend API
+
+Public:
 
 - `GET /health`
+- `GET /invites/:code`
 
-### Authenticated
+Authenticated:
 
 - `GET /auth/me`
 - `GET /users`
 - `GET /wallets/me`
-- `POST /commitments`
-- `GET /commitments`
-- `GET /commitments/:id`
-- `POST /commitments/:id/submit-proof`
-- `POST /commitments/:id/votes`
-- `POST /commitments/:id/resolve`
 - `POST /circles`
 - `GET /circles`
 - `GET /circles/:circleId`
-- `POST /dev/fund-wallet`
-- `POST /dev/reset-demo`
+- `POST /circles/:circleId/invites`
+- `POST /invites/:code/accept`
+- `POST /commitments`
+- `GET /commitments`
+- `GET /commitments/:id`
+- `POST /commitments/:id/proof-image`
+- `POST /commitments/:id/submit-proof`
+- `POST /commitments/:id/votes`
+- `POST /commitments/:id/resolve`
 
-Old bootstrap-style identity endpoints were removed. The backend no longer trusts
-client-supplied `userId`, `creatorId`, or `validatorId` for protected actions.
+The mobile app should not need to call `POST /commitments/:id/resolve` for normal voting.
+Casting a vote already triggers automatic resolution when the result is mathematically
+decided.
 
-## Commitment Flow
+## Development Checks
 
-The current MVP lifecycle is intentionally direct:
-
-1. Authenticated user creates a commitment with 2 to 3 validators.
-2. The creator locks a demo stake in escrow.
-3. Commitment moves to `awaiting_proof`.
-4. Creator submits screenshot proof.
-5. Commitment moves to `awaiting_votes`.
-6. Assigned validators vote `approve` or `reject`.
-7. Resolution happens automatically once majority is determined, or when all votes are in.
-8. `won` releases the stake back to the creator wallet; `lost` forfeits it.
-
-Resolved or cancelled commitments cannot receive more votes.
-
-## Demo Token Flow
-
-Pact is not a trading app. The MVP supports one demo stablecoin flow:
-
-- Symbol: `DEMO_USDC`
-- Environments: `devnet` or `localnet`
-- Default mint placeholder: `DEMO_USDC_MOCK_MINT`
-- Default escrow mode: `mocked`
-
-Use `POST /dev/fund-wallet` with `ENABLE_DEV_ROUTES=true` to ensure the authenticated
-user wallet has enough demo balance before creating a commitment. Repeating the same
-request is safe.
-
-To mint real devnet SPL `DEMO_USDC` that appears on Solscan, run the wallet seed script
-from `backend/`:
+Type-check the mobile app:
 
 ```bash
-npm run seed:wallets
+cd mobile
+npm exec -- tsc --noEmit
 ```
 
-If the seed script creates a real mint and you want stake locking to use real SPL token
-movement, set:
+Type-check the backend:
 
 ```bash
-ESCROW_MODE=spl_token
-SOLANA_DEMO_TOKEN_MINT=<real-devnet-mint-from-seed-script>
-SOLANA_SERVER_KEYPAIR_PATH=.devnet-server-keypair.json
+cd backend
+npm exec -- tsc --noEmit
 ```
 
-## Local Setup
+Run backend tests on macOS/Linux:
 
-### Backend
+```bash
+cd backend
+SUPABASE_URL='http://localhost:54321' \
+SUPABASE_SECRET_KEY='test-secret' \
+ESCROW_MODE='mocked' \
+SOLANA_DEMO_TOKEN_MINT='DEMO_USDC_MOCK_MINT' \
+SOLANA_RPC_URL='https://api.devnet.solana.com' \
+npx tsx --test test/*.test.ts
+```
 
-Copy `backend/.env.example` to `.env` and set:
+The `npm test` script currently uses PowerShell syntax.
 
-- Supabase URL and service-role key
+## Notes
 
-### Mobile
-
-Copy `mobile/.env.example` to `.env` and set:
-
-- `EXPO_PUBLIC_SUPABASE_URL`
-- `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-- `EXPO_PUBLIC_API_BASE_URL`
-- `EXPO_PUBLIC_DATA_SOURCE=api`
-
-The mobile app signs in directly with Supabase email/password, then uses the returned
-session token for backend requests.
+- Proof images are uploaded as base64 data URLs and stored through Supabase Storage.
+- The proof upload route has a larger request body limit to account for base64 expansion.
+- Escrow can run in mocked mode locally or be configured for SPL token movement.
+- Expiration-based resolution should be run by a backend scheduler or maintenance job;
+  majority vote resolution happens when a vote is cast.
