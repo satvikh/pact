@@ -2,7 +2,7 @@ import { supabase } from "../../lib/supabase.js";
 import { env } from "../../lib/env.js";
 import type {
   CommitmentStatus,
-  CreateCommitmentBody,
+  CreateCommitmentInput,
   DbCommitment,
   DbCommitmentValidator,
   DbProofSubmission,
@@ -13,7 +13,9 @@ import type {
 const commitmentColumns =
   "id,creator_id,title,description,stake_amount,token_symbol,token_mint_address,environment,deadline,proof_type,status,escrow_mode,escrow_reference,resolution_rule,created_at,updated_at";
 
-export const createCommitmentRecord = async (input: CreateCommitmentBody): Promise<DbCommitment> => {
+export const createCommitmentRecord = async (
+  input: CreateCommitmentInput,
+): Promise<DbCommitment> => {
   const { data, error } = await supabase
     .from("commitments")
     .insert({
@@ -104,6 +106,33 @@ export const listCommitmentRecords = async (filters: {
 
   if (filters.status) {
     query = query.eq("status", filters.status);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as DbCommitment[];
+};
+
+export const findCommitmentsByIds = async (
+  commitmentIds: string[],
+  status?: CommitmentStatus,
+): Promise<DbCommitment[]> => {
+  if (commitmentIds.length === 0) {
+    return [];
+  }
+
+  let query = supabase
+    .from("commitments")
+    .select(commitmentColumns)
+    .in("id", commitmentIds)
+    .order("created_at", { ascending: false });
+
+  if (status) {
+    query = query.eq("status", status);
   }
 
   const { data, error } = await query;

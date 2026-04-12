@@ -2,8 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AppError } from "../src/lib/errors.js";
-import { assertCanCreateCommitment, assertCanSubmitProof, assertCanVote } from "../src/modules/commitments/lifecycle.js";
-import type { CreateCommitmentBody, DbCommitment, DbCommitmentValidator, DbProofSubmission, DbVote } from "../src/modules/commitments/commitment.types.js";
+import {
+  assertCanCreateCommitment,
+  assertCanSubmitProof,
+  assertCanViewCommitment,
+  assertCanVote,
+  assertCommitmentCreator,
+} from "../src/modules/commitments/lifecycle.js";
+import type {
+  CreateCommitmentInput,
+  DbCommitment,
+  DbCommitmentValidator,
+  DbProofSubmission,
+  DbVote,
+} from "../src/modules/commitments/commitment.types.js";
 import { chainService } from "../src/modules/chain/chain.service.js";
 import { computeResolution, shouldResolveEarly } from "../src/modules/commitments/resolution.service.js";
 
@@ -45,7 +57,7 @@ const vote = (validatorId: string, decision: DbVote["decision"]): DbVote => ({
 });
 
 test("commitment creation rejects duplicate validators and creator-as-validator", () => {
-  const input: CreateCommitmentBody = {
+  const input: CreateCommitmentInput = {
     creatorId: uuid("2"),
     title: "Read",
     description: null,
@@ -84,6 +96,12 @@ test("proof submission only works once while awaiting proof", () => {
   assert.throws(
     () => assertCanSubmitProof(commitment("awaiting_votes"), proof),
     /already been submitted/,
+  );
+
+  assert.doesNotThrow(() => assertCommitmentCreator(commitment("awaiting_proof"), uuid("2")));
+  assert.throws(
+    () => assertCommitmentCreator(commitment("awaiting_proof"), uuid("3")),
+    /Only the commitment creator/,
   );
 });
 
@@ -129,6 +147,21 @@ test("resolved commitments are immutable for voting", () => {
   assert.throws(
     () => assertCanVote(commitment("won"), [validator(uuid("3"))], [], uuid("3")),
     /Resolved commitments cannot be voted on/,
+  );
+});
+
+test("only participants can view a commitment", () => {
+  const validators = [validator(uuid("3")), validator(uuid("4"))];
+
+  assert.doesNotThrow(() =>
+    assertCanViewCommitment(commitment("awaiting_votes"), validators, uuid("2")),
+  );
+  assert.doesNotThrow(() =>
+    assertCanViewCommitment(commitment("awaiting_votes"), validators, uuid("3")),
+  );
+  assert.throws(
+    () => assertCanViewCommitment(commitment("awaiting_votes"), validators, uuid("9")),
+    (error) => error instanceof AppError && error.code === "FORBIDDEN",
   );
 });
 

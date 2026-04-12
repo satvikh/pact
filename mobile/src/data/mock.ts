@@ -470,14 +470,14 @@ export const createMockAdapter = (): DataSourceAdapter => ({
     },
   },
   wallet: {
-    async getWallet(userId: string): Promise<WalletDto> {
-      return { ...getWallet(userId) };
+    async getWallet(): Promise<WalletDto> {
+      return { ...getWallet(state.currentUserId) };
     },
   },
   circles: {
-    async listCircles(userId: string): Promise<CircleDto[]> {
+    async listCircles(): Promise<CircleDto[]> {
       return state.circles
-        .filter((circle) => circle.members.some((member) => member.userId === userId))
+        .filter((circle) => circle.members.some((member) => member.userId === state.currentUserId))
         .map(cloneCircle);
     },
     async getCircle(circleId: string): Promise<CircleDto> {
@@ -491,7 +491,7 @@ export const createMockAdapter = (): DataSourceAdapter => ({
       const createdAt = new Date().toISOString();
       const circle: CircleDto = {
         id: generateId("circle"),
-        creatorUserId: input.creatorUserId,
+        creatorUserId: state.currentUserId,
         title: input.title,
         description: input.description ?? null,
         stakeAmount: input.stakeAmount,
@@ -502,11 +502,19 @@ export const createMockAdapter = (): DataSourceAdapter => ({
         onchainVaultAddress: null,
         createdAt,
         resolvedAt: null,
-        members: input.members.map((member) => ({
-          ...member,
-          hasDeposited: false,
-          depositedAt: null,
-        })),
+        members: [
+          {
+            userId: state.currentUserId,
+            role: "creator",
+            hasDeposited: true,
+            depositedAt: createdAt,
+          },
+          ...input.members.map((member) => ({
+            ...member,
+            hasDeposited: false,
+            depositedAt: null,
+          })),
+        ],
       };
       state = { ...state, circles: [circle, ...state.circles] };
       return cloneCircle(circle);
@@ -516,12 +524,24 @@ export const createMockAdapter = (): DataSourceAdapter => ({
     async listCommitments(filters): Promise<CommitmentDto[]> {
       return state.commitments
         .filter((commitment) => {
-          if (filters.creatorId && commitment.creatorId !== filters.creatorId) {
+          if (filters.scope === "creator" && commitment.creatorId !== state.currentUserId) {
             return false;
           }
           if (
-            filters.validatorId &&
-            !commitment.validators.some((validator) => validator.validatorId === filters.validatorId)
+            filters.scope === "validator" &&
+            !commitment.validators.some(
+              (validator) => validator.validatorId === state.currentUserId,
+            )
+          ) {
+            return false;
+          }
+          if (
+            filters.scope !== "creator" &&
+            filters.scope !== "validator" &&
+            commitment.creatorId !== state.currentUserId &&
+            !commitment.validators.some(
+              (validator) => validator.validatorId === state.currentUserId,
+            )
           ) {
             return false;
           }
@@ -540,7 +560,8 @@ export const createMockAdapter = (): DataSourceAdapter => ({
       return hydrateCommitment(commitment);
     },
     async createCommitment(input: CreateCommitmentInput): Promise<CommitmentDto> {
-      const creator = getUser(input.creatorId);
+      const creatorId = state.currentUserId;
+      const creator = getUser(creatorId);
       const createdAt = new Date().toISOString();
       const escrowReference = input.lockStake ? generateId("escrow") : null;
       const validators: CommitmentValidatorDto[] = input.validatorIds.map((validatorId) => {
@@ -554,13 +575,13 @@ export const createMockAdapter = (): DataSourceAdapter => ({
       });
 
       if (input.lockStake) {
-        getWallet(input.creatorId).demoTokenBalance -= input.stakeAmount;
+        getWallet(creatorId).demoTokenBalance -= input.stakeAmount;
       }
 
       const commitment: CommitmentDto = {
         id: generateId("commitment"),
-        creatorId: input.creatorId,
-        creator: toUserSummary(creator, getWallet(input.creatorId)),
+        creatorId,
+        creator: toUserSummary(creator, getWallet(creatorId)),
         title: input.title,
         description: input.description ?? null,
         stakeAmount: input.stakeAmount,
@@ -616,16 +637,17 @@ export const createMockAdapter = (): DataSourceAdapter => ({
     },
     async castVote(commitmentId: string, input: CastVoteInput): Promise<CommitmentDto> {
       const existing = state.commitments.find((entry) => entry.id === commitmentId);
+      const validatorId = state.currentUserId;
       if (!existing) {
         throw new Error("Commitment not found");
       }
       if (existing.status !== "awaiting_votes") {
         throw new Error("Votes are not open for this commitment");
       }
-      if (!existing.validators.some((validator) => validator.validatorId === input.validatorId)) {
+      if (!existing.validators.some((validator) => validator.validatorId === validatorId)) {
         throw new Error("Validator is not assigned to this commitment");
       }
-      if (existing.votes.some((vote) => vote.validatorId === input.validatorId)) {
+      if (existing.votes.some((vote) => vote.validatorId === validatorId)) {
         throw new Error("Validator has already voted");
       }
 
@@ -635,7 +657,7 @@ export const createMockAdapter = (): DataSourceAdapter => ({
         {
           id: generateId("vote"),
           commitmentId,
-          validatorId: input.validatorId,
+          validatorId,
           decision: input.decision,
           votedAt,
         },

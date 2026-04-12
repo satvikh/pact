@@ -1,4 +1,4 @@
-import { apiBaseUrl, demoBootstrapIdentity } from "./config";
+import { apiBaseUrl } from "./config";
 import type {
   CastVoteInput,
   CircleDto,
@@ -17,11 +17,17 @@ type BootstrapResponse = {
   wallet: WalletDto;
 };
 
-const fetchJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
+const fetchJson = async <T>(
+  getAccessToken: () => Promise<string>,
+  path: string,
+  init?: RequestInit,
+): Promise<T> => {
+  const accessToken = await getAccessToken();
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
       ...(init?.headers ?? {}),
     },
   });
@@ -34,24 +40,13 @@ const fetchJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
   return (await response.json()) as T;
 };
 
-export const createApiAdapter = (): DataSourceAdapter => {
-  let bootstrapPromise: Promise<BootstrapResponse> | null = null;
-
-  const ensureBootstrap = async (): Promise<BootstrapResponse> => {
-    if (!bootstrapPromise) {
-      bootstrapPromise = fetchJson<BootstrapResponse>("/users/bootstrap", {
-        method: "POST",
-        body: JSON.stringify(demoBootstrapIdentity),
-      });
-    }
-
-    return bootstrapPromise;
-  };
-
+export const createApiAdapter = (
+  getAccessToken: () => Promise<string>,
+): DataSourceAdapter => {
   return {
     session: {
       async getCurrentUserContext(): Promise<CurrentUserContext> {
-        const bootstrap = await ensureBootstrap();
+        const bootstrap = await fetchJson<BootstrapResponse>(getAccessToken, "/auth/me");
         return {
           currentUser: bootstrap.user,
           people: [bootstrap.user],
@@ -59,24 +54,25 @@ export const createApiAdapter = (): DataSourceAdapter => {
       },
     },
     wallet: {
-      async getWallet(userId: string): Promise<WalletDto> {
-        const response = await fetchJson<{ wallet: WalletDto }>(`/users/${userId}/wallet`);
+      async getWallet(): Promise<WalletDto> {
+        const response = await fetchJson<{ wallet: WalletDto }>(getAccessToken, "/wallets/me");
         return response.wallet;
       },
     },
     circles: {
-      async listCircles(userId: string): Promise<CircleDto[]> {
-        const response = await fetchJson<{ circles: CircleDto[] }>(
-          `/circles?userId=${encodeURIComponent(userId)}`,
-        );
+      async listCircles(): Promise<CircleDto[]> {
+        const response = await fetchJson<{ circles: CircleDto[] }>(getAccessToken, "/circles");
         return response.circles;
       },
       async getCircle(circleId: string): Promise<CircleDto> {
-        const response = await fetchJson<{ circle: CircleDto }>(`/circles/${circleId}`);
+        const response = await fetchJson<{ circle: CircleDto }>(
+          getAccessToken,
+          `/circles/${circleId}`,
+        );
         return response.circle;
       },
       async createCircle(input: CreateCircleInput): Promise<CircleDto> {
-        const response = await fetchJson<{ circle: CircleDto }>("/circles", {
+        const response = await fetchJson<{ circle: CircleDto }>(getAccessToken, "/circles", {
           method: "POST",
           body: JSON.stringify(input),
         });
@@ -86,11 +82,8 @@ export const createApiAdapter = (): DataSourceAdapter => {
     commitments: {
       async listCommitments(filters): Promise<CommitmentDto[]> {
         const params = new URLSearchParams();
-        if (filters.creatorId) {
-          params.set("creatorId", filters.creatorId);
-        }
-        if (filters.validatorId) {
-          params.set("validatorId", filters.validatorId);
+        if (filters.scope) {
+          params.set("scope", filters.scope);
         }
         if (filters.status) {
           params.set("status", filters.status);
@@ -98,21 +91,27 @@ export const createApiAdapter = (): DataSourceAdapter => {
 
         const query = params.toString();
         const response = await fetchJson<{ commitments: CommitmentDto[] }>(
+          getAccessToken,
           `/commitments${query ? `?${query}` : ""}`,
         );
         return response.commitments;
       },
       async getCommitment(commitmentId: string): Promise<CommitmentDto> {
         const response = await fetchJson<{ commitment: CommitmentDto }>(
+          getAccessToken,
           `/commitments/${commitmentId}`,
         );
         return response.commitment;
       },
       async createCommitment(input: CreateCommitmentInput): Promise<CommitmentDto> {
-        const response = await fetchJson<{ commitment: CommitmentDto }>("/commitments", {
-          method: "POST",
-          body: JSON.stringify(input),
-        });
+        const response = await fetchJson<{ commitment: CommitmentDto }>(
+          getAccessToken,
+          "/commitments",
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+          },
+        );
         return response.commitment;
       },
       async submitProof(
@@ -120,6 +119,7 @@ export const createApiAdapter = (): DataSourceAdapter => {
         input: SubmitProofInput,
       ): Promise<CommitmentDto> {
         const response = await fetchJson<{ commitment: CommitmentDto }>(
+          getAccessToken,
           `/commitments/${commitmentId}/submit-proof`,
           {
             method: "POST",
@@ -130,6 +130,7 @@ export const createApiAdapter = (): DataSourceAdapter => {
       },
       async castVote(commitmentId: string, input: CastVoteInput): Promise<CommitmentDto> {
         const response = await fetchJson<{ commitment: CommitmentDto }>(
+          getAccessToken,
           `/commitments/${commitmentId}/votes`,
           {
             method: "POST",
@@ -140,6 +141,7 @@ export const createApiAdapter = (): DataSourceAdapter => {
       },
       async resolveCommitment(commitmentId: string): Promise<CommitmentDto> {
         const response = await fetchJson<{ commitment: CommitmentDto }>(
+          getAccessToken,
           `/commitments/${commitmentId}/resolve`,
           {
             method: "POST",

@@ -127,7 +127,6 @@ export type CurrentUserContext = {
 };
 
 export type CreateCircleInput = {
-  creatorUserId: string;
   title: string;
   description?: string | null;
   stakeAmount: number;
@@ -140,13 +139,11 @@ export type CreateCircleInput = {
 };
 
 export type ListCommitmentsFilters = {
-  creatorId?: string;
-  validatorId?: string;
+  scope?: "creator" | "validator" | "all";
   status?: CommitmentStatus;
 };
 
 export type CreateCommitmentInput = {
-  creatorId: string;
   title: string;
   description?: string | null;
   stakeAmount: number;
@@ -165,7 +162,6 @@ export type SubmitProofInput = {
 };
 
 export type CastVoteInput = {
-  validatorId: string;
   decision: VoteDecision;
 };
 

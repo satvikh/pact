@@ -15,11 +15,11 @@ export interface SessionGateway {
 }
 
 export interface WalletGateway {
-  getWallet(userId: string): Promise<WalletDto>;
+  getWallet(): Promise<WalletDto>;
 }
 
 export interface CirclesGateway {
-  listCircles(userId: string): Promise<CircleDto[]>;
+  listCircles(): Promise<CircleDto[]>;
   getCircle(circleId: string): Promise<CircleDto>;
   createCircle(input: CreateCircleInput): Promise<CircleDto>;
 }

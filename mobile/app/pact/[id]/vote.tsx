@@ -41,7 +41,7 @@ export default function VoteScreen() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await castVote(commitment.id, currentUser.id, decision);
+      await castVote(commitment.id, decision);
       router.replace(`/pact/${commitment.id}`);
     } catch (voteError) {
       setError(voteError instanceof Error ? voteError.message : "Could not record vote");

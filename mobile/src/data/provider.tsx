@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
+import { usePactAuth } from "../auth/PactAuthProvider";
 import { createApiAdapter } from "./api";
 import { dataSourceMode, mobileContractDefaults } from "./config";
 import type {
@@ -26,16 +27,9 @@ type AppDataContextValue = {
   getCommitment: (commitmentId: string) => CommitmentDto | undefined;
   createCommitment: (form: CreateCommitmentForm) => Promise<CommitmentDto>;
   submitProof: (commitmentId: string, imageUrl: string, note: string) => Promise<CommitmentDto>;
-  castVote: (
-    commitmentId: string,
-    validatorId: string,
-    decision: "approve" | "reject",
-  ) => Promise<CommitmentDto>;
+  castVote: (commitmentId: string, decision: "approve" | "reject") => Promise<CommitmentDto>;
   resolveCommitment: (commitmentId: string) => Promise<CommitmentDto>;
 };
-
-const adapter: DataSourceAdapter =
-  dataSourceMode === "api" ? createApiAdapter() : createMockAdapter();
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
@@ -84,6 +78,11 @@ const mergePeople = (
 };
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
+  const { getAccessToken } = usePactAuth();
+  const adapter: DataSourceAdapter = useMemo(
+    () => (dataSourceMode === "api" ? createApiAdapter(getAccessToken) : createMockAdapter()),
+    [getAccessToken],
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserDto | null>(null);
@@ -98,20 +97,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const session = await adapter.session.getCurrentUserContext();
-      const [walletResponse, circlesResponse, createdCommitments, validatorCommitments] =
-        await Promise.all([
-          adapter.wallet.getWallet(session.currentUser.id),
-          adapter.circles.listCircles(session.currentUser.id),
-          adapter.commitments.listCommitments({ creatorId: session.currentUser.id }),
-          adapter.commitments.listCommitments({ validatorId: session.currentUser.id }),
-        ]);
+      const [walletResponse, circlesResponse, commitmentsResponse] = await Promise.all([
+        adapter.wallet.getWallet(),
+        adapter.circles.listCircles(),
+        adapter.commitments.listCommitments({ scope: "all" }),
+      ]);
 
-      const uniqueCommitments = new Map<string, CommitmentDto>();
-      for (const commitment of [...createdCommitments, ...validatorCommitments]) {
-        uniqueCommitments.set(commitment.id, commitment);
-      }
-
-      const commitmentList = sortCommitments([...uniqueCommitments.values()]);
+      const commitmentList = sortCommitments(commitmentsResponse);
       setCurrentUser(session.currentUser);
       setPeople(mergePeople(session, commitmentList));
       setWallet(walletResponse);
@@ -126,7 +118,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void loadState();
-  }, []);
+  }, [adapter]);
 
   const ensureCurrentUser = (): UserDto => {
     if (!currentUser) {
@@ -136,9 +128,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createCommitment = async (form: CreateCommitmentForm): Promise<CommitmentDto> => {
-    const user = ensureCurrentUser();
+    ensureCurrentUser();
     const created = await adapter.commitments.createCommitment({
-      creatorId: user.id,
       title: form.title.trim(),
       description: form.description.trim() || null,
       stakeAmount: Number(form.stakeAmount),
@@ -171,11 +162,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const castVote = async (
     commitmentId: string,
-    validatorId: string,
     decision: "approve" | "reject",
   ): Promise<CommitmentDto> => {
     const updated = await adapter.commitments.castVote(commitmentId, {
-      validatorId,
       decision,
     });
     await loadState();

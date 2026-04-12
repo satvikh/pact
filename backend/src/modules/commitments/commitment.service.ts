@@ -1,5 +1,5 @@
 import { chainService } from "../chain/chain.service.js";
-import { AppError, badRequest, conflict, internal, notFound } from "../../lib/errors.js";
+import { AppError, badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
 import { findUsersByIds } from "../users/users.repo.js";
 import type { DbUser } from "../users/users.types.js";
 import { findWalletByUserId, findWalletsByUserIds } from "../wallets/wallets.repo.js";
@@ -9,6 +9,7 @@ import {
   createCommitmentRecord,
   createCommitmentValidators,
   deleteCommitmentById,
+  findCommitmentsByIds,
   findCommitmentById,
   findCommitmentIdsByValidatorId,
   findProofByCommitmentIds,
@@ -21,7 +22,9 @@ import {
 } from "./commitment.repo.js";
 import {
   assertCanCreateCommitment,
+  assertCommitmentCreator,
   assertCanSubmitProof,
+  assertCanViewCommitment,
   assertCanVote,
 } from "./lifecycle.js";
 import type {
@@ -29,6 +32,7 @@ import type {
   CommitmentDto,
   CommitmentValidatorDto,
   CreateCommitmentBody,
+  CreateCommitmentInput,
   DbCommitment,
   DbCommitmentValidator,
   DbProofSubmission,
@@ -168,33 +172,39 @@ const assertUsersExist = async (userIds: string[]): Promise<void> => {
 
 export const createCommitment = async (
   input: CreateCommitmentBody,
+  creatorId: string,
 ): Promise<GetCommitmentResponse> => {
-  assertCanCreateCommitment(input);
+  const payload: CreateCommitmentInput = {
+    ...input,
+    creatorId,
+  };
+
+  assertCanCreateCommitment(payload);
 
   const chainConfig = chainService.getConfig();
-  if (input.environment !== chainConfig.environment) {
+  if (payload.environment !== chainConfig.environment) {
     throw badRequest("Commitment environment must match configured demo environment", {
       configured: chainConfig.environment,
     });
   }
 
-  await assertUsersExist([input.creatorId, ...input.validatorIds]);
-  const creatorWallet = await findWalletByUserId(input.creatorId);
+  await assertUsersExist([payload.creatorId, ...payload.validatorIds]);
+  const creatorWallet = await findWalletByUserId(payload.creatorId);
   if (!creatorWallet) {
-    throw notFound("Creator wallet not found", { creatorId: input.creatorId });
+    throw notFound("Creator wallet not found", { creatorId: payload.creatorId });
   }
 
   let commitment: DbCommitment | null = null;
 
   try {
-    commitment = await createCommitmentRecord(input);
-    await createCommitmentValidators(commitment.id, input.validatorIds);
+    commitment = await createCommitmentRecord(payload);
+    await createCommitmentValidators(commitment.id, payload.validatorIds);
 
-    if (input.lockStake) {
+    if (payload.lockStake) {
       const escrow = await chainService.lockStake({
         commitmentId: commitment.id,
         walletAddress: creatorWallet.public_key,
-        amount: input.stakeAmount,
+        amount: payload.stakeAmount,
       });
       commitment = await updateCommitmentRecord(commitment.id, {
         escrow_reference: escrow.reference,
@@ -220,27 +230,42 @@ export const createCommitment = async (
 
 export const listCommitments = async (
   filters: ListCommitmentsQuery,
+  currentUserId: string,
 ): Promise<ListCommitmentsResponse> => {
-  let commitments = await listCommitmentRecords({
-    creatorId: filters.creatorId,
-    status: filters.status,
-  });
+  const commitmentsById = new Map<string, DbCommitment>();
 
-  if (filters.validatorId) {
-    const commitmentIds = new Set(await findCommitmentIdsByValidatorId(filters.validatorId));
-    commitments = commitments.filter((commitment) => commitmentIds.has(commitment.id));
+  if (filters.scope === "creator" || filters.scope === "all") {
+    const created = await listCommitmentRecords({
+      creatorId: currentUserId,
+      status: filters.status,
+    });
+    for (const commitment of created) {
+      commitmentsById.set(commitment.id, commitment);
+    }
   }
 
-  return { commitments: await hydrateCommitments(commitments) };
+  if (filters.scope === "validator" || filters.scope === "all") {
+    const validatorCommitmentIds = await findCommitmentIdsByValidatorId(currentUserId);
+    const validated = await findCommitmentsByIds(validatorCommitmentIds, filters.status);
+    for (const commitment of validated) {
+      commitmentsById.set(commitment.id, commitment);
+    }
+  }
+
+  return { commitments: await hydrateCommitments([...commitmentsById.values()]) };
 };
 
 export const getCommitment = async (
   commitmentId: string,
+  currentUserId: string,
 ): Promise<GetCommitmentResponse> => {
   const commitment = await findCommitmentById(commitmentId);
   if (!commitment) {
     throw notFound("Commitment not found", { commitmentId });
   }
+
+  const validators = await findValidatorsByCommitmentIds([commitmentId]);
+  assertCanViewCommitment(commitment, validators, currentUserId);
 
   const [dto] = await hydrateCommitments([commitment]);
   return { commitment: dto };
@@ -249,12 +274,14 @@ export const getCommitment = async (
 export const submitProof = async (
   commitmentId: string,
   input: SubmitProofBody,
+  currentUserId: string,
 ): Promise<GetCommitmentResponse> => {
   const commitment = await findCommitmentById(commitmentId);
   if (!commitment) {
     throw notFound("Commitment not found", { commitmentId });
   }
 
+  assertCommitmentCreator(commitment, currentUserId);
   const [existingProof] = await findProofByCommitmentIds([commitmentId]);
   assertCanSubmitProof(commitment, existingProof ?? null);
 
@@ -265,7 +292,7 @@ export const submitProof = async (
   });
   const updated = await updateCommitmentRecord(commitmentId, { status: "awaiting_votes" });
 
-  return getCommitment(updated.id);
+  return getCommitment(updated.id, currentUserId);
 };
 
 const applyResolution = async (
@@ -302,6 +329,7 @@ const applyResolution = async (
 export const castVote = async (
   commitmentId: string,
   input: CastVoteBody,
+  currentUserId: string,
 ): Promise<GetCommitmentResponse> => {
   const commitment = await findCommitmentById(commitmentId);
   if (!commitment) {
@@ -310,22 +338,23 @@ export const castVote = async (
 
   const validators = await findValidatorsByCommitmentIds([commitmentId]);
   const votes = await findVotesByCommitmentIds([commitmentId]);
-  assertCanVote(commitment, validators, votes, input.validatorId);
+  assertCanVote(commitment, validators, votes, currentUserId);
 
   await upsertVote({
     commitmentId,
-    validatorId: input.validatorId,
+    validatorId: currentUserId,
     decision: input.decision,
   });
 
   const refreshedVotes = await findVotesByCommitmentIds([commitmentId]);
   await applyResolution(commitment, refreshedVotes, validators.length);
 
-  return getCommitment(commitmentId);
+  return getCommitment(commitmentId, currentUserId);
 };
 
 export const resolveCommitment = async (
   commitmentId: string,
+  currentUserId: string,
 ): Promise<GetCommitmentResponse> => {
   const commitment = await findCommitmentById(commitmentId);
   if (!commitment) {
@@ -339,8 +368,9 @@ export const resolveCommitment = async (
   }
 
   const validators = await findValidatorsByCommitmentIds([commitmentId]);
+  assertCanViewCommitment(commitment, validators, currentUserId);
   const votes = await findVotesByCommitmentIds([commitmentId]);
   await applyResolution(commitment, votes, validators.length);
 
-  return getCommitment(commitmentId);
+  return getCommitment(commitmentId, currentUserId);
 };
