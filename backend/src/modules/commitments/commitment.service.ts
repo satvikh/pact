@@ -7,6 +7,7 @@ import type { DbUser } from "../users/users.types.js";
 import { findWalletByUserId, findWalletsByUserIds } from "../wallets/wallets.repo.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
 import { computeResolution, buildCommitmentTimeline } from "./resolution.service.js";
+import { uploadProofDataImage } from "./proof-storage.service.js";
 import {
   createCommitmentRecord,
   createCommitmentValidators,
@@ -44,6 +45,8 @@ import type {
   ListCommitmentsResponse,
   ProofSubmissionDto,
   SubmitProofBody,
+  UploadProofImageBody,
+  UploadProofImageResponse,
   UserSummaryDto,
   VoteDto,
 } from "./commitment.types.js";
@@ -180,6 +183,18 @@ export const createCommitment = async (
   const circle = await findCircleById(input.circleId);
   if (!circle) {
     throw notFound("Circle not found", { circleId: input.circleId });
+  }
+
+  if (
+    circle.chain_sync_status !== "synced" ||
+    !circle.onchain_circle_address ||
+    !circle.onchain_vault_address
+  ) {
+    throw conflict("Circle wallet is not ready for pacts yet", {
+      circleId: input.circleId,
+      chainSyncStatus: circle.chain_sync_status,
+      chainSyncError: circle.chain_sync_error,
+    });
   }
 
   const circleMembers = await findCircleMembersByCircleId(input.circleId);
@@ -339,6 +354,26 @@ export const submitProof = async (
   const updated = await updateCommitmentRecord(commitmentId, { status: "awaiting_votes" });
 
   return getCommitment(updated.id, currentUserId);
+};
+
+export const uploadProofImage = async (
+  commitmentId: string,
+  input: UploadProofImageBody,
+  currentUserId: string,
+): Promise<UploadProofImageResponse> => {
+  const commitment = await findCommitmentById(commitmentId);
+  if (!commitment) {
+    throw notFound("Commitment not found", { commitmentId });
+  }
+
+  assertCommitmentCreator(commitment, currentUserId);
+  const [existingProof] = await findProofByCommitmentIds([commitmentId]);
+  assertCanSubmitProof(commitment, existingProof ?? null);
+
+  return uploadProofDataImage({
+    commitmentId,
+    dataUrl: input.dataUrl,
+  });
 };
 
 const applyResolution = async (

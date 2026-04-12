@@ -2,7 +2,41 @@ import { supabase } from "../../lib/supabase.js";
 import type { CircleResolutionMode, DbCircle } from "./circles.types.js";
 
 const circleColumns =
+  "id,creator_user_id,title,description,stake_amount,deadline,status,resolution_mode,onchain_circle_address,onchain_vault_address,chain_sync_status,chain_sync_error,created_at,resolved_at";
+const legacyCircleColumns =
   "id,creator_user_id,title,description,stake_amount,deadline,status,resolution_mode,onchain_circle_address,onchain_vault_address,created_at,resolved_at";
+let chainSyncColumnsMissing = false;
+
+const isMissingChainSyncColumn = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error as { code?: unknown }).code === "42703" &&
+  "message" in error &&
+  typeof (error as { message?: unknown }).message === "string" &&
+  ((error as { message: string }).message.includes("chain_sync_status") ||
+    (error as { message: string }).message.includes("chain_sync_error"));
+
+const normalizeCircle = (data: unknown): DbCircle => {
+  const circle = data as Omit<DbCircle, "chain_sync_status" | "chain_sync_error"> & {
+    chain_sync_status?: DbCircle["chain_sync_status"];
+    chain_sync_error?: string | null;
+  };
+
+  return {
+    ...circle,
+    chain_sync_status:
+      circle.chain_sync_status ??
+      (circle.onchain_circle_address && circle.onchain_vault_address ? "synced" : "pending"),
+    chain_sync_error: circle.chain_sync_error ?? null,
+  };
+};
+
+const normalizeCircles = (data: unknown[] | null): DbCircle[] =>
+  (data ?? []).map(normalizeCircle);
+
+const selectedCircleColumns = () =>
+  chainSyncColumnsMissing ? legacyCircleColumns : circleColumns;
 
 type CreateCircleInput = {
   creatorUserId: string;
@@ -27,14 +61,19 @@ export const createCircle = async (input: CreateCircleInput): Promise<DbCircle> 
       onchain_circle_address: null,
       onchain_vault_address: null,
     })
-    .select(circleColumns)
+    .select(selectedCircleColumns())
     .single();
 
   if (error) {
+    if (!chainSyncColumnsMissing && isMissingChainSyncColumn(error)) {
+      chainSyncColumnsMissing = true;
+      return createCircle(input);
+    }
+
     throw error;
   }
 
-  return data as DbCircle;
+  return normalizeCircle(data);
 };
 
 export const deleteCircleById = async (circleId: string): Promise<void> => {
@@ -50,37 +89,95 @@ export const updateCircleChainAddresses = async (
   input: {
     onchainCircleAddress: string;
     onchainVaultAddress: string;
+    chainSyncStatus?: "pending" | "synced" | "failed";
+    chainSyncError?: string | null;
   },
 ): Promise<DbCircle> => {
+  const patch = chainSyncColumnsMissing
+    ? {
+        onchain_circle_address: input.onchainCircleAddress,
+        onchain_vault_address: input.onchainVaultAddress,
+      }
+    : {
+        onchain_circle_address: input.onchainCircleAddress,
+        onchain_vault_address: input.onchainVaultAddress,
+        chain_sync_status: input.chainSyncStatus ?? "synced",
+        chain_sync_error: input.chainSyncError ?? null,
+      };
+
   const { data, error } = await supabase
     .from("circles")
-    .update({
-      onchain_circle_address: input.onchainCircleAddress,
-      onchain_vault_address: input.onchainVaultAddress,
-    })
+    .update(patch)
     .eq("id", circleId)
-    .select(circleColumns)
+    .select(selectedCircleColumns())
     .single();
 
   if (error) {
+    if (!chainSyncColumnsMissing && isMissingChainSyncColumn(error)) {
+      chainSyncColumnsMissing = true;
+      return updateCircleChainAddresses(circleId, input);
+    }
+
     throw error;
   }
 
-  return data as DbCircle;
+  return normalizeCircle(data);
+};
+
+export const updateCircleChainSyncStatus = async (
+  circleId: string,
+  input: {
+    chainSyncStatus: "pending" | "synced" | "failed";
+    chainSyncError?: string | null;
+  },
+): Promise<DbCircle> => {
+  if (chainSyncColumnsMissing) {
+    const circle = await findCircleById(circleId);
+    if (!circle) {
+      throw new Error(`Circle not found after chain sync fallback: ${circleId}`);
+    }
+    return circle;
+  }
+
+  const { data, error } = await supabase
+    .from("circles")
+    .update({
+      chain_sync_status: input.chainSyncStatus,
+      chain_sync_error: input.chainSyncError ?? null,
+    })
+    .eq("id", circleId)
+    .select(selectedCircleColumns())
+    .single();
+
+  if (error) {
+    if (!chainSyncColumnsMissing && isMissingChainSyncColumn(error)) {
+      chainSyncColumnsMissing = true;
+      return updateCircleChainSyncStatus(circleId, input);
+    }
+
+    throw error;
+  }
+
+  return normalizeCircle(data);
 };
 
 export const findCircleById = async (circleId: string): Promise<DbCircle | null> => {
   const { data, error } = await supabase
     .from("circles")
-    .select(circleColumns)
+    .select(selectedCircleColumns())
     .eq("id", circleId)
     .maybeSingle();
 
   if (error) {
+    if (!chainSyncColumnsMissing && isMissingChainSyncColumn(error)) {
+      chainSyncColumnsMissing = true;
+      return findCircleById(circleId);
+    }
+
     throw error;
   }
 
-  return data as DbCircle | null;
+  return data ? normalizeCircle(data) : null;
 };
 
 export const findCirclesByIds = async (circleIds: string[]): Promise<DbCircle[]> => {
@@ -90,13 +187,18 @@ export const findCirclesByIds = async (circleIds: string[]): Promise<DbCircle[]>
 
   const { data, error } = await supabase
     .from("circles")
-    .select(circleColumns)
+    .select(selectedCircleColumns())
     .in("id", circleIds)
     .order("created_at", { ascending: false });
 
   if (error) {
+    if (!chainSyncColumnsMissing && isMissingChainSyncColumn(error)) {
+      chainSyncColumnsMissing = true;
+      return findCirclesByIds(circleIds);
+    }
+
     throw error;
   }
 
-  return (data ?? []) as DbCircle[];
+  return normalizeCircles(data);
 };

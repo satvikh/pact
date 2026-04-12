@@ -28,17 +28,13 @@ export default function CreateScreen() {
     isLoading,
   } = useAppData();
   const [mode, setMode] = useState<CreateMode>("pact");
-  const [circleTitle, setCircleTitle] = useState("Launch Crew");
-  const [circleDescription, setCircleDescription] = useState(
-    "A small circle for shipping, proving, and keeping each other honest.",
-  );
+  const [circleTitle, setCircleTitle] = useState("");
+  const [circleDescription, setCircleDescription] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
-  const [title, setTitle] = useState("Ship MVP by Friday");
-  const [description, setDescription] = useState(
-    "Finish the demo flow, submit proof, and let the circle validate it.",
-  );
-  const [stakeAmount, setStakeAmount] = useState("50");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [stakeAmount, setStakeAmount] = useState("");
   const [deadlineDays, setDeadlineDays] = useState(3);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,6 +44,12 @@ export default function CreateScreen() {
       setSelectedCircleId(circles[0].id);
     }
   }, [circles, selectedCircleId]);
+
+  useEffect(() => {
+    if (!isLoading && circles.length === 0 && mode === "pact") {
+      setMode("circle");
+    }
+  }, [circles.length, isLoading, mode]);
 
   const selectedCircle = circles.find((circle) => circle.id === selectedCircleId);
   const validatorCount = selectedCircle
@@ -101,6 +103,10 @@ export default function CreateScreen() {
       setSubmitError("Create or join a circle first.");
       return;
     }
+    if (selectedCircle?.chainSyncStatus !== "synced") {
+      setSubmitError("This circle wallet is not ready yet. Open the circle and try again after sync.");
+      return;
+    }
     if (validatorCount < 1) {
       setSubmitError("Invite at least one other person to this circle before creating a pact.");
       return;
@@ -147,9 +153,6 @@ export default function CreateScreen() {
     >
       <FadeUp delay={0}>
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Create</Text>
-        <Text style={[TYPO.body, { marginBottom: 20 }]}>
-          Build a circle, join one with a code, or make a pact for your circle to validate.
-        </Text>
         <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
           <ChoiceChip label="PACT" selected={mode === "pact"} onPress={() => setMode("pact")} />
           <ChoiceChip label="CIRCLE" selected={mode === "circle"} onPress={() => setMode("circle")} />
@@ -161,22 +164,23 @@ export default function CreateScreen() {
         <FadeUp delay={100}>
           <SectionLabel label="NEW CIRCLE" />
           <FieldLabel text="CIRCLE NAME" />
-          <InputField value={circleTitle} onChangeText={setCircleTitle} placeholder="Launch Crew" />
+          <InputField value={circleTitle} onChangeText={setCircleTitle} placeholder="Circle name" />
           <View style={{ marginTop: 12 }}>
             <FieldLabel text="PURPOSE" />
             <InputField
               value={circleDescription}
               onChangeText={setCircleDescription}
-              placeholder="What will this group hold each other to?"
+              placeholder="Optional"
               multiline
             />
           </View>
-          <View style={{ marginTop: 20 }}>
-            <RuleBox text="After creation, open the circle to generate one reusable invite code." />
-          </View>
           {renderError()}
           <View style={{ marginTop: 32 }}>
-            <CTA label="CREATE CIRCLE" onPress={handleCreateCircle} disabled={isSubmitting || !currentUser} />
+            <CTA
+              label={currentUser ? "CREATE CIRCLE" : "LOADING ACCOUNT"}
+              onPress={handleCreateCircle}
+              disabled={isSubmitting || !currentUser}
+            />
           </View>
         </FadeUp>
       ) : null}
@@ -191,7 +195,7 @@ export default function CreateScreen() {
             placeholder="PACT-AB12"
           />
           <View style={{ marginTop: 20 }}>
-            <RuleBox text="One code gets you into the circle. New pacts created there will use circle members as validators." />
+            <RuleBox text="Enter a circle invite code." />
           </View>
           {renderError()}
           <View style={{ marginTop: 32 }}>
@@ -207,10 +211,13 @@ export default function CreateScreen() {
             {isLoading ? (
               <NoticeCard title="Loading circles" body="Hydrating your circles and pact roster." />
             ) : circles.length === 0 ? (
-              <NoticeCard
-                title="Create a circle first"
-                body="Pacts now live inside circles so members can validate each other."
-              />
+              <View style={{ gap: 16 }}>
+                <NoticeCard
+                  title="No circles"
+                  body="Create a circle first."
+                />
+                <CTA label="CREATE A CIRCLE" onPress={() => setMode("circle")} />
+              </View>
             ) : (
               <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
                 {circles.map((circle) => (
@@ -225,19 +232,23 @@ export default function CreateScreen() {
             )}
             {selectedCircle ? (
               <RuleBox
-                text={`${validatorCount} circle member${validatorCount === 1 ? "" : "s"} will validate this pact.`}
+                text={
+                  selectedCircle.chainSyncStatus === "synced"
+                    ? `${validatorCount} validator${validatorCount === 1 ? "" : "s"}`
+                    : `Wallet sync: ${selectedCircle.chainSyncStatus}`
+                }
               />
             ) : null}
           </FadeUp>
 
           <FadeUp delay={150}>
             <FieldLabel text="PACT" />
-            <InputField value={title} onChangeText={setTitle} placeholder="Ship MVP by Friday" />
+            <InputField value={title} onChangeText={setTitle} placeholder="Pact title" />
             <View style={{ marginTop: 12, marginBottom: 32 }}>
               <InputField
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Describe the proof your circle should expect."
+                placeholder="Optional"
                 multiline
               />
             </View>
@@ -253,7 +264,7 @@ export default function CreateScreen() {
             />
             <Text style={[TYPO.small, { textAlign: "center", marginTop: 12, marginBottom: 32 }]}>
               {Number.isFinite(Number(stakeAmount))
-                ? `${formatCurrency(Number(stakeAmount) || 0)} will be locked on create.`
+                ? `${formatCurrency(Number(stakeAmount) || 0)}`
                 : "Enter a number"}
             </Text>
           </FadeUp>
@@ -270,7 +281,6 @@ export default function CreateScreen() {
                 />
               ))}
             </View>
-            <RuleBox text="Photo evidence opens validation for the circle." />
           </FadeUp>
 
           <FadeUp delay={300}>
@@ -279,7 +289,12 @@ export default function CreateScreen() {
               <CTA
                 label={`CREATE PACT & STAKE ${formatCurrency(Number(stakeAmount) || 0)}`}
                 onPress={handleCreatePact}
-                disabled={isSubmitting || !currentUser || circles.length === 0}
+                disabled={
+                  isSubmitting ||
+                  !currentUser ||
+                  circles.length === 0 ||
+                  selectedCircle?.chainSyncStatus !== "synced"
+                }
               />
             </View>
           </FadeUp>

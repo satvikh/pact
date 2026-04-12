@@ -49,6 +49,8 @@ export type CircleDto = {
   resolutionMode: CircleResolutionMode;
   onchainCircleAddress: string | null;
   onchainVaultAddress: string | null;
+  chainSyncStatus: "pending" | "synced" | "failed";
+  chainSyncError: string | null;
   createdAt: string;
   resolvedAt: string | null;
   members: CircleMemberDto[];
@@ -168,9 +170,9 @@ export type CreateCommitmentInput = {
   title: string;
   description?: string | null;
   stakeAmount: number;
-  tokenSymbol: string;
-  tokenMintAddress: string;
-  environment: CommitmentEnvironment;
+  tokenSymbol?: string;
+  tokenMintAddress?: string;
+  environment?: CommitmentEnvironment;
   deadline: string;
   proofType: ProofType;
   validatorIds?: string[];
@@ -180,6 +182,15 @@ export type CreateCommitmentInput = {
 export type SubmitProofInput = {
   imageUrl: string;
   note?: string | null;
+};
+
+export type UploadProofImageInput = {
+  dataUrl: string;
+};
+
+export type UploadProofImageResponse = {
+  imageUrl: string;
+  storagePath: string;
 };
 
 export type CastVoteInput = {

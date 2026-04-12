@@ -10,6 +10,8 @@ import type {
   InvitePreviewDto,
   ListCommitmentsFilters,
   SubmitProofInput,
+  UploadProofImageInput,
+  UploadProofImageResponse,
   WalletDto,
 } from "./contracts";
 
@@ -34,6 +36,10 @@ export interface CommitmentsGateway {
   listCommitments(filters: ListCommitmentsFilters): Promise<CommitmentDto[]>;
   getCommitment(commitmentId: string): Promise<CommitmentDto>;
   createCommitment(input: CreateCommitmentInput): Promise<CommitmentDto>;
+  uploadProofImage(
+    commitmentId: string,
+    input: UploadProofImageInput,
+  ): Promise<UploadProofImageResponse>;
   submitProof(commitmentId: string, input: SubmitProofInput): Promise<CommitmentDto>;
   castVote(commitmentId: string, input: CastVoteInput): Promise<CommitmentDto>;
   resolveCommitment(commitmentId: string): Promise<CommitmentDto>;

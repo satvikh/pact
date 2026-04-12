@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Image, View, Text, ScrollView } from "react-native";
+import * as FileSystem from "expo-file-system/legacy";
+import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { OB, TYPO } from "../../../src/theme/obsidian";
 import {
@@ -17,11 +19,11 @@ import { canSubmitProof, formatCurrency } from "../../../src/data/selectors";
 export default function ProofScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { currentUser, getCommitment, submitProof } = useAppData();
+  const { currentUser, getCommitment, submitProof, uploadProofImage } = useAppData();
   const commitment = typeof id === "string" ? getCommitment(id) : undefined;
-  const [imageUrl, setImageUrl] = useState(
-    "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80",
-  );
+  const [imageUrl, setImageUrl] = useState("");
+  const [selectedDataUrl, setSelectedDataUrl] = useState<string | null>(null);
+  const [previewUri, setPreviewUri] = useState("");
   const [note, setNote] = useState(
     "Shipped the core screens, wired the provider, and verified the state transitions.",
   );
@@ -42,16 +44,50 @@ export default function ProofScreen() {
 
   const allowed = canSubmitProof(commitment, currentUser.id);
 
+  const handlePickImage = async () => {
+    setError(null);
+
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError("Photo library permission is needed to choose evidence.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      quality: 0.82,
+    });
+
+    if (result.canceled || !result.assets[0]) {
+      return;
+    }
+
+    const asset = result.assets[0];
+    const base64 = await FileSystem.readAsStringAsync(asset.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    const mimeType = asset.mimeType ?? "image/jpeg";
+
+    setSelectedDataUrl(`data:${mimeType};base64,${base64}`);
+    setPreviewUri(asset.uri);
+    setImageUrl("");
+  };
+
   const handleSubmit = async () => {
     setError(null);
-    if (!/^(https?:\/\/|data:image\/|file:\/\/)/i.test(imageUrl.trim())) {
-      setError("Proof needs an image URL, data image, or local file image URI.");
+
+    if (!selectedDataUrl && !/^https?:\/\//i.test(imageUrl.trim())) {
+      setError("Choose a photo or paste an uploaded image URL.");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await submitProof(commitment.id, imageUrl.trim(), note);
+      const storedImageUrl = selectedDataUrl
+        ? await uploadProofImage(commitment.id, selectedDataUrl)
+        : imageUrl.trim();
+      await submitProof(commitment.id, storedImageUrl, note);
       router.replace(`/pact/${commitment.id}`);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Could not submit proof");
@@ -70,15 +106,23 @@ export default function ProofScreen() {
 
       <FadeUp delay={100}>
         <FieldLabel text="PHOTO EVIDENCE" />
+        <CTA label="CHOOSE PHOTO" variant="secondary" onPress={handlePickImage} disabled={!allowed || isSubmitting} />
+        <Text style={[TYPO.small, { textAlign: "center", marginTop: 14, marginBottom: 14 }]}>
+          OR PASTE AN UPLOADED IMAGE URL
+        </Text>
         <InputField
           value={imageUrl}
-          onChangeText={setImageUrl}
-          placeholder="https://... or file://..."
+          onChangeText={(value) => {
+            setSelectedDataUrl(null);
+            setPreviewUri("");
+            setImageUrl(value);
+          }}
+          placeholder="https://..."
           keyboardType="url"
         />
-        {imageUrl.trim() ? (
+        {(previewUri || imageUrl.trim()) ? (
           <Image
-            source={{ uri: imageUrl.trim() }}
+            source={{ uri: previewUri || imageUrl.trim() }}
             style={{
               width: "100%",
               height: 220,

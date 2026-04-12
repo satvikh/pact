@@ -8,6 +8,7 @@ import { findCircleById } from "../circles/circles.repo.js";
 import { findUsersByIds } from "../users/users.repo.js";
 import {
   createCircleInvite,
+  createCircleInviteAcceptance,
   findPendingCircleInvite,
   findCircleInvitePreviewByCode,
   type CircleInviteWithPreview,
@@ -195,6 +196,11 @@ export const acceptInvite = async (
       circleId: invite.circle_id,
       userId,
       role: invite.role,
+    });
+    await createCircleInviteAcceptance({
+      inviteId: invite.id,
+      circleId: invite.circle_id,
+      userId,
     });
   } catch (error) {
     if (isUniqueViolation(error)) {

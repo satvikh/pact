@@ -5,14 +5,7 @@ import {
   mintTo,
   transfer,
 } from "@solana/spl-token";
-import {
-  Keypair,
-  LAMPORTS_PER_SOL,
-  PublicKey,
-  sendAndConfirmTransaction,
-  SystemProgram,
-  Transaction,
-} from "@solana/web3.js";
+import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -26,12 +19,21 @@ import {
   type DemoEscrowRecord,
 } from "./escrow.service.js";
 import {
+  createCircleWalletRecord,
+  findCircleWalletByCircleId,
+  updateCircleWalletVault,
+  type CircleWalletRecord,
+} from "./circle-wallet.service.js";
+import {
   checkSolanaRpcHealth,
   parseSolanaPublicKey,
   solanaConnection,
 } from "./solana.service.js";
 import { findDemoBalance, upsertDemoBalance, type DemoBalanceRecord } from "./token.service.js";
-import { keypairFromEncryptedPrivateKey } from "./wallet.service.js";
+import {
+  generateSolanaWallet,
+  keypairFromEncryptedPrivateKey,
+} from "./wallet.service.js";
 import type {
   ChainConfig,
   ChainHealth,
@@ -113,9 +115,6 @@ const getServerKeypair = (): Keypair => {
 };
 
 const isSplTokenMode = (): boolean => env.ESCROW_MODE === "spl_token";
-
-const mockedCircleAddress = (circleId: string): string =>
-  `mock-circle-${circleId}`;
 
 const mockedCircleVaultAddress = (circleId: string): string =>
   `mock-vault-${circleId}`;
@@ -276,11 +275,22 @@ export class DemoChainService implements ChainService {
   }
 
   async createCircleRecord(params: CreateCircleOnChainParams): Promise<CircleChainRecord> {
+    const generatedWallet = generateSolanaWallet();
+    const circleWallet = await createCircleWalletRecord({
+      circleId: params.circleId,
+      publicKey: generatedWallet.publicKey,
+      encryptedPrivateKey: generatedWallet.encryptedPrivateKey,
+      environment: env.SOLANA_ENVIRONMENT,
+    });
+
     if (!isSplTokenMode()) {
+      const vaultAddress = mockedCircleVaultAddress(params.circleId);
+      await updateCircleWalletVault(params.circleId, vaultAddress);
+
       return {
         circleId: params.circleId,
-        circleAddress: mockedCircleAddress(params.circleId),
-        vaultAddress: mockedCircleVaultAddress(params.circleId),
+        circleAddress: circleWallet.public_key,
+        vaultAddress,
         environment: env.SOLANA_ENVIRONMENT,
         mode: env.ESCROW_MODE,
       };
@@ -288,33 +298,19 @@ export class DemoChainService implements ChainService {
 
     parseSolanaPublicKey(params.creatorWalletAddress);
     const payer = getServerKeypair();
-    const circleAccount = Keypair.generate();
-    const rentLamports = await solanaConnection.getMinimumBalanceForRentExemption(0);
-    const transaction = new Transaction().add(
-      SystemProgram.createAccount({
-        fromPubkey: payer.publicKey,
-        newAccountPubkey: circleAccount.publicKey,
-        lamports: rentLamports,
-        space: 0,
-        programId: SystemProgram.programId,
-      }),
-    );
-
-    await sendAndConfirmTransaction(solanaConnection, transaction, [payer, circleAccount], {
-      commitment: "confirmed",
-    });
-
     const mint = getMintPublicKey();
+    const circleOwner = parseSolanaPublicKey(circleWallet.public_key);
     const vaultTokenAccount = await getOrCreateAssociatedTokenAccount(
       solanaConnection,
       payer,
       mint,
-      payer.publicKey,
+      circleOwner,
     );
+    await updateCircleWalletVault(params.circleId, vaultTokenAccount.address.toBase58());
 
     return {
       circleId: params.circleId,
-      circleAddress: circleAccount.publicKey.toBase58(),
+      circleAddress: circleWallet.public_key,
       vaultAddress: vaultTokenAccount.address.toBase58(),
       environment: env.SOLANA_ENVIRONMENT,
       mode: env.ESCROW_MODE,
@@ -457,12 +453,22 @@ export class DemoChainService implements ChainService {
       mint,
       owner,
     );
-    const vaultTokenAccount = await getOrCreateAssociatedTokenAccount(
-      solanaConnection,
-      payer,
-      mint,
-      payer.publicKey,
-    );
+    const circleWallet = params.circleId
+      ? await this.requireCircleWallet(params.circleId)
+      : null;
+    const vaultTokenAccount = circleWallet
+      ? await getOrCreateAssociatedTokenAccount(
+          solanaConnection,
+          payer,
+          mint,
+          parseSolanaPublicKey(circleWallet.public_key),
+        )
+      : await getOrCreateAssociatedTokenAccount(
+          solanaConnection,
+          payer,
+          mint,
+          payer.publicKey,
+        );
 
     if (userTokenAccount.amount < stakeBaseUnits) {
       throw conflict("Insufficient SPL demo token balance", {
@@ -508,20 +514,29 @@ export class DemoChainService implements ChainService {
     const payer = getServerKeypair();
     const mint = getMintPublicKey();
     const owner = parseSolanaPublicKey(escrow.wallet_address);
+    const circleWallet = escrow.circle_id
+      ? await this.requireCircleWallet(escrow.circle_id)
+      : null;
     const userTokenAccount = await getOrCreateAssociatedTokenAccount(
       solanaConnection,
       payer,
       mint,
       owner,
     );
-    const vaultTokenAccount = await getAssociatedTokenAddress(mint, payer.publicKey);
+    const vaultOwner = circleWallet
+      ? parseSolanaPublicKey(circleWallet.public_key)
+      : payer.publicKey;
+    const vaultAuthority = circleWallet
+      ? keypairFromEncryptedPrivateKey(circleWallet.encrypted_private_key)
+      : payer;
+    const vaultTokenAccount = await getAssociatedTokenAddress(mint, vaultOwner);
 
     await transfer(
       solanaConnection,
       payer,
       vaultTokenAccount,
       userTokenAccount.address,
-      payer,
+      vaultAuthority,
       toBaseUnits(Number(escrow.amount)),
     );
 
@@ -533,6 +548,16 @@ export class DemoChainService implements ChainService {
       tokenMintAddress: env.SOLANA_DEMO_TOKEN_MINT,
       environment: env.SOLANA_ENVIRONMENT,
     });
+  }
+
+  private async requireCircleWallet(circleId: string): Promise<CircleWalletRecord> {
+    const circleWallet = await findCircleWalletByCircleId(circleId);
+
+    if (!circleWallet) {
+      throw notFound("Circle wallet not found", { circleId });
+    }
+
+    return circleWallet;
   }
 }
 
