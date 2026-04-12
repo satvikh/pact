@@ -180,15 +180,17 @@ export const createCommitment = async (
   input: CreateCommitmentBody,
   creatorId: string,
 ): Promise<GetCommitmentResponse> => {
+  const chainConfig = chainService.getConfig();
   const circle = await findCircleById(input.circleId);
   if (!circle) {
     throw notFound("Circle not found", { circleId: input.circleId });
   }
 
   if (
+    chainConfig.escrowMode === "spl_token" &&
     circle.chain_sync_status !== "synced" ||
-    !circle.onchain_circle_address ||
-    !circle.onchain_vault_address
+    (chainConfig.escrowMode === "spl_token" &&
+      (!circle.onchain_circle_address || !circle.onchain_vault_address))
   ) {
     throw conflict("Circle wallet is not ready for pacts yet", {
       circleId: input.circleId,
@@ -236,7 +238,6 @@ export const createCommitment = async (
 
   assertCanCreateCommitment(payload);
 
-  const chainConfig = chainService.getConfig();
   if (payload.environment !== chainConfig.environment) {
     throw badRequest("Commitment environment must match configured demo environment", {
       configured: chainConfig.environment,
