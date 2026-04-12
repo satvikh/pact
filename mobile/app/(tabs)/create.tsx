@@ -3,34 +3,21 @@ import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import { OB, TYPO } from "../../src/theme/obsidian";
 import {
-  CTA,
+  BouncyPressable,
   ChoiceChip,
+  CTA,
   FadeUp,
-  FieldLabel,
   InputField,
   NoticeCard,
-  RuleBox,
   SectionLabel,
 } from "../../src/components/ui/primitives";
 import { useAppData } from "../../src/data/provider";
 import { formatCurrency } from "../../src/data/selectors";
 
-type CreateMode = "pact" | "circle" | "join";
-
 export default function CreateScreen() {
   const router = useRouter();
-  const {
-    acceptInvite,
-    circles,
-    createCircle,
-    createCommitment,
-    currentUser,
-    isLoading,
-  } = useAppData();
-  const [mode, setMode] = useState<CreateMode>("pact");
-  const [circleTitle, setCircleTitle] = useState("");
-  const [circleDescription, setCircleDescription] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const { circles, createCommitment, currentUser, isLoading } = useAppData();
+
   const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -45,78 +32,30 @@ export default function CreateScreen() {
     }
   }, [circles, selectedCircleId]);
 
-  useEffect(() => {
-    if (!isLoading && circles.length === 0 && mode === "pact") {
-      setMode("circle");
-    }
-  }, [circles.length, isLoading, mode]);
+  const numericStake = Number(stakeAmount);
+  const stakeValid =
+    stakeAmount.length > 0 && Number.isFinite(numericStake) && numericStake > 0;
 
-  const selectedCircle = circles.find((circle) => circle.id === selectedCircleId);
-  const validatorCount = selectedCircle
-    ? selectedCircle.members.filter((member) => member.userId !== currentUser?.id).length
-    : 0;
-
-  const handleCreateCircle = async () => {
-    setSubmitError(null);
-    if (!circleTitle.trim()) {
-      setSubmitError("Circle name is required.");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const circle = await createCircle({
-        title: circleTitle,
-        description: circleDescription,
-      });
-      router.push(`/circle/${circle.id}` as any);
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Could not create circle");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleJoinCircle = async () => {
-    setSubmitError(null);
-    if (!inviteCode.trim()) {
-      setSubmitError("Enter a circle invite code.");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const accepted = await acceptInvite(inviteCode);
-      router.push(`/circle/${accepted.circleId}` as any);
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Could not join circle");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const canCreate =
+    !isSubmitting &&
+    !!currentUser &&
+    !!selectedCircleId &&
+    title.trim().length > 0 &&
+    stakeValid;
 
   const handleCreatePact = async () => {
     setSubmitError(null);
-    const numericStake = Number(stakeAmount);
 
     if (!selectedCircleId) {
-      setSubmitError("Create or join a circle first.");
-      return;
-    }
-    if (selectedCircle?.chainSyncStatus !== "synced") {
-      setSubmitError("This circle wallet is not ready yet. Open the circle and try again after sync.");
-      return;
-    }
-    if (validatorCount < 1) {
-      setSubmitError("Invite at least one other person to this circle before creating a pact.");
+      setSubmitError("Select a circle for this pact.");
       return;
     }
     if (!title.trim()) {
       setSubmitError("Title is required.");
       return;
     }
-    if (!Number.isFinite(numericStake) || numericStake <= 0) {
-      setSubmitError("Stake amount must be a positive number.");
+    if (!stakeValid) {
+      setSubmitError("Enter a valid stake amount.");
       return;
     }
 
@@ -132,146 +71,161 @@ export default function CreateScreen() {
       });
       router.push(`/pact/${commitment.id}`);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Could not create pact");
+      setSubmitError(
+        error instanceof Error ? error.message : "Could not create pact"
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const renderError = () =>
-    submitError ? (
-      <View style={{ marginTop: 16 }}>
-        <NoticeCard title="Could not continue" body={submitError} />
-      </View>
-    ) : null;
+  const hasCircles = circles.length > 0;
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: OB.bg }}
-      contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+      contentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingBottom: 140,
+        paddingTop: 64,
+      }}
       showsVerticalScrollIndicator={false}
     >
+      {/* ── Header ── */}
       <FadeUp delay={0}>
-        <Text style={[TYPO.h1, { marginBottom: 12 }]}>Create</Text>
-        <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-          <ChoiceChip label="PACT" selected={mode === "pact"} onPress={() => setMode("pact")} />
-          <ChoiceChip label="CIRCLE" selected={mode === "circle"} onPress={() => setMode("circle")} />
-          <ChoiceChip label="JOIN CODE" selected={mode === "join"} onPress={() => setMode("join")} />
-        </View>
+        <Text style={[TYPO.h1, { marginBottom: 32 }]}>Create</Text>
       </FadeUp>
 
-      {mode === "circle" ? (
-        <FadeUp delay={100}>
-          <SectionLabel label="NEW CIRCLE" />
-          <FieldLabel text="CIRCLE NAME" />
-          <InputField value={circleTitle} onChangeText={setCircleTitle} placeholder="Circle name" />
-          <View style={{ marginTop: 12 }}>
-            <FieldLabel text="PURPOSE" />
-            <InputField
-              value={circleDescription}
-              onChangeText={setCircleDescription}
-              placeholder="Optional"
-              multiline
+      {/* ── Circle selector ── */}
+      <FadeUp delay={60}>
+        <SectionLabel label="CIRCLE" />
+        {isLoading ? (
+          <NoticeCard title="Loading" body="Fetching circles..." />
+        ) : !hasCircles ? (
+          <View style={{ gap: 14 }}>
+            <NoticeCard
+              title="No circles yet"
+              body="Create or join a circle in Settings before making a pact."
             />
-          </View>
-          {renderError()}
-          <View style={{ marginTop: 32 }}>
             <CTA
-              label={currentUser ? "CREATE CIRCLE" : "LOADING ACCOUNT"}
-              onPress={handleCreateCircle}
-              disabled={isSubmitting || !currentUser}
+              label="GO TO SETTINGS"
+              variant="secondary"
+              onPress={() => router.navigate("/(tabs)/profile" as any)}
             />
           </View>
-        </FadeUp>
-      ) : null}
-
-      {mode === "join" ? (
-        <FadeUp delay={100}>
-          <SectionLabel label="JOIN CIRCLE" />
-          <FieldLabel text="INVITE CODE" />
-          <InputField
-            value={inviteCode}
-            onChangeText={setInviteCode}
-            placeholder="PACT-AB12"
-          />
-          <View style={{ marginTop: 20 }}>
-            <RuleBox text="Enter a circle invite code." />
+        ) : (
+          <View style={{ gap: 10 }}>
+            {circles.map((circle) => {
+              const isSelected = selectedCircleId === circle.id;
+              const otherMembers = circle.members.filter(
+                (m) => m.userId !== currentUser?.id
+              ).length;
+              return (
+                <BouncyPressable
+                  key={circle.id}
+                  onPress={() => setSelectedCircleId(circle.id)}
+                >
+                  <View
+                    style={{
+                      backgroundColor: isSelected ? OB.accentDim : OB.surface,
+                      borderWidth: 1,
+                      borderColor: isSelected ? OB.accent : OB.borderBright,
+                      borderRadius: 12,
+                      padding: 18,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Text
+                      style={[
+                        TYPO.h3,
+                        {
+                          color: isSelected ? OB.accent : OB.textPrimary,
+                        },
+                      ]}
+                    >
+                      {circle.title}
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      {isSelected && (
+                        <View
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 4,
+                            backgroundColor: OB.accent,
+                          }}
+                        />
+                      )}
+                      <Text style={[TYPO.small, { color: OB.textMuted }]}>
+                        {otherMembers} member{otherMembers !== 1 ? "s" : ""}
+                      </Text>
+                    </View>
+                  </View>
+                </BouncyPressable>
+              );
+            })}
           </View>
-          {renderError()}
-          <View style={{ marginTop: 32 }}>
-            <CTA label="JOIN CIRCLE" onPress={handleJoinCircle} disabled={isSubmitting || !currentUser} />
-          </View>
-        </FadeUp>
-      ) : null}
+        )}
+      </FadeUp>
 
-      {mode === "pact" ? (
+      {/* ── Pact details (only when circles exist) ── */}
+      {hasCircles && (
         <>
-          <FadeUp delay={100}>
-            <SectionLabel label="CIRCLE" />
-            {isLoading ? (
-              <NoticeCard title="Loading circles" body="Hydrating your circles and pact roster." />
-            ) : circles.length === 0 ? (
-              <View style={{ gap: 16 }}>
-                <NoticeCard
-                  title="No circles"
-                  body="Create a circle first."
-                />
-                <CTA label="CREATE A CIRCLE" onPress={() => setMode("circle")} />
-              </View>
-            ) : (
-              <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
-                {circles.map((circle) => (
-                  <ChoiceChip
-                    key={circle.id}
-                    label={circle.title.toUpperCase()}
-                    selected={selectedCircleId === circle.id}
-                    onPress={() => setSelectedCircleId(circle.id)}
-                  />
-                ))}
-              </View>
-            )}
-            {selectedCircle ? (
-              <RuleBox
-                text={
-                  selectedCircle.chainSyncStatus === "synced"
-                    ? `${validatorCount} validator${validatorCount === 1 ? "" : "s"}`
-                    : `Wallet sync: ${selectedCircle.chainSyncStatus}`
-                }
+          <FadeUp delay={120}>
+            <SectionLabel label="PACT" />
+            <View style={{ gap: 12 }}>
+              <InputField
+                value={title}
+                onChangeText={setTitle}
+                placeholder="Title"
               />
-            ) : null}
-          </FadeUp>
-
-          <FadeUp delay={150}>
-            <FieldLabel text="PACT" />
-            <InputField value={title} onChangeText={setTitle} placeholder="Pact title" />
-            <View style={{ marginTop: 12, marginBottom: 32 }}>
               <InputField
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Optional"
+                placeholder="Description (optional)"
                 multiline
               />
             </View>
           </FadeUp>
 
-          <FadeUp delay={200}>
-            <FieldLabel text="STAKE AMOUNT" />
+          <FadeUp delay={180}>
+            <SectionLabel label="STAKE" />
             <InputField
               value={stakeAmount}
               onChangeText={setStakeAmount}
               placeholder="50"
               keyboardType="numeric"
             />
-            <Text style={[TYPO.small, { textAlign: "center", marginTop: 12, marginBottom: 32 }]}>
-              {Number.isFinite(Number(stakeAmount))
-                ? `${formatCurrency(Number(stakeAmount) || 0)}`
-                : "Enter a number"}
-            </Text>
+            {stakeAmount.length > 0 && (
+              <Text
+                style={[
+                  TYPO.small,
+                  {
+                    textAlign: "center",
+                    marginTop: 10,
+                    fontSize: 12,
+                    color: stakeValid ? OB.accent : OB.danger,
+                  },
+                ]}
+              >
+                {stakeValid
+                  ? formatCurrency(numericStake)
+                  : "Enter a valid number"}
+              </Text>
+            )}
           </FadeUp>
 
-          <FadeUp delay={250}>
-            <FieldLabel text="DEADLINE" />
-            <View style={{ flexDirection: "row", gap: 12, marginBottom: 32 }}>
+          <FadeUp delay={240}>
+            <SectionLabel label="DEADLINE" />
+            <View style={{ flexDirection: "row", gap: 12 }}>
               {[1, 3, 7].map((days) => (
                 <ChoiceChip
                   key={days}
@@ -284,22 +238,21 @@ export default function CreateScreen() {
           </FadeUp>
 
           <FadeUp delay={300}>
-            {renderError()}
-            <View style={{ marginTop: 32 }}>
+            {submitError && (
+              <View style={{ marginTop: 20 }}>
+                <NoticeCard title="Could not create" body={submitError} />
+              </View>
+            )}
+            <View style={{ marginTop: 28 }}>
               <CTA
-                label={`CREATE PACT & STAKE ${formatCurrency(Number(stakeAmount) || 0)}`}
+                label={`CREATE PACT · STAKE ${formatCurrency(numericStake || 0)}`}
                 onPress={handleCreatePact}
-                disabled={
-                  isSubmitting ||
-                  !currentUser ||
-                  circles.length === 0 ||
-                  selectedCircle?.chainSyncStatus !== "synced"
-                }
+                disabled={!canCreate}
               />
             </View>
           </FadeUp>
         </>
-      ) : null}
+      )}
     </ScrollView>
   );
 }

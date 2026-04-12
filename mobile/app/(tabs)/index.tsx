@@ -3,7 +3,6 @@ import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import { OB, TYPO } from "../../src/theme/obsidian";
 import {
-  BouncyPressable,
   FadeUp,
   NoticeCard,
   SectionLabel,
@@ -24,8 +23,7 @@ import {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { circles, commitments, currentUser, error, isLoading, wallet } =
-    useAppData();
+  const { commitments, currentUser, error, isLoading, wallet } = useAppData();
 
   const dashboard = currentUser
     ? groupCommitmentsForDashboard(commitments, currentUser.id)
@@ -98,9 +96,7 @@ export default function HomeScreen() {
     >
       {/* ── Header ── */}
       <FadeUp delay={0}>
-        <Text
-          style={[TYPO.label, { color: OB.accent, marginBottom: 10 }]}
-        >
+        <Text style={[TYPO.label, { color: OB.accent, marginBottom: 10 }]}>
           HOME
         </Text>
         <Text style={[TYPO.h1, { marginBottom: 20 }]}>
@@ -126,17 +122,11 @@ export default function HomeScreen() {
             }}
           >
             <WalletDot />
-            <Text
-              style={[TYPO.dataMd, { color: OB.accent, fontSize: 15 }]}
-            >
+            <Text style={[TYPO.dataMd, { color: OB.accent, fontSize: 15 }]}>
               {liveWalletUsdValue}
             </Text>
             <View
-              style={{
-                width: 1,
-                height: 14,
-                backgroundColor: OB.borderBright,
-              }}
+              style={{ width: 1, height: 14, backgroundColor: OB.borderBright }}
             />
             <Text style={[TYPO.small, { color: OB.textSecondary }]}>
               {liveWalletBalance} · {formatWalletAddress(wallet.publicKey)}
@@ -178,9 +168,7 @@ export default function HomeScreen() {
             overflow: "hidden",
           }}
         >
-          <Text
-            style={[TYPO.label, { color: OB.accent, marginBottom: 14 }]}
-          >
+          <Text style={[TYPO.label, { color: OB.accent, marginBottom: 14 }]}>
             LOCKED IN PACTS
           </Text>
           <Text style={TYPO.dataXl}>{formatCurrency(totalEscrowed)}</Text>
@@ -197,10 +185,7 @@ export default function HomeScreen() {
           <View style={{ flexDirection: "row", gap: 32 }}>
             <View>
               <Text
-                style={[
-                  TYPO.dataMd,
-                  { color: OB.textPrimary, fontSize: 22 },
-                ]}
+                style={[TYPO.dataMd, { color: OB.textPrimary, fontSize: 22 }]}
               >
                 {dashboard.active.length}
               </Text>
@@ -233,10 +218,7 @@ export default function HomeScreen() {
             </View>
             <View>
               <Text
-                style={[
-                  TYPO.dataMd,
-                  { color: OB.textPrimary, fontSize: 22 },
-                ]}
+                style={[TYPO.dataMd, { color: OB.textPrimary, fontSize: 22 }]}
               >
                 {dashboard.resolved.length}
               </Text>
@@ -266,98 +248,9 @@ export default function HomeScreen() {
         </FadeUp>
       )}
 
-      {/* ── Circles ── */}
-      {!isLoading && !error && (
-        <FadeUp delay={140}>
-          <SectionLabel label="CIRCLES" />
-          {circles.length > 0 ? (
-            <View style={{ gap: 10 }}>
-              {circles.map((circle) => {
-                const circlePacts = commitments.filter(
-                  (c) => c.circleId === circle.id
-                );
-                return (
-                  <BouncyPressable
-                    key={circle.id}
-                    onPress={() =>
-                      router.push(`/circle/${circle.id}` as any)
-                    }
-                  >
-                    <View
-                      style={{
-                        backgroundColor: OB.surface,
-                        borderWidth: 1,
-                        borderColor: OB.borderBright,
-                        borderRadius: 12,
-                        padding: 20,
-                      }}
-                    >
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          marginBottom: 8,
-                        }}
-                      >
-                        <Text style={TYPO.h3}>{circle.title}</Text>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 5,
-                          }}
-                        >
-                          <Text
-                            style={[
-                              TYPO.small,
-                              { color: OB.textSecondary },
-                            ]}
-                          >
-                            {circle.members.length} members
-                          </Text>
-                          <Text
-                            style={{ color: OB.textMuted, fontSize: 16 }}
-                          >
-                            ›
-                          </Text>
-                        </View>
-                      </View>
-                      <Text
-                        style={TYPO.body}
-                        numberOfLines={2}
-                      >
-                        {circle.description ??
-                          "A private circle for pacts and validation."}
-                      </Text>
-                      {circlePacts.length > 0 && (
-                        <Text
-                          style={[
-                            TYPO.small,
-                            { color: OB.accent, marginTop: 10 },
-                          ]}
-                        >
-                          {circlePacts.length} pact
-                          {circlePacts.length === 1 ? "" : "s"}
-                        </Text>
-                      )}
-                    </View>
-                  </BouncyPressable>
-                );
-              })}
-            </View>
-          ) : (
-            <NoticeCard
-              title="No circles yet"
-              body="Join or create a circle to start making pacts."
-            />
-          )}
-        </FadeUp>
-      )}
-
       {/* ── Action Required ── */}
       {!isLoading && !error && dashboard.actionRequired.length > 0 && (
-        <FadeUp delay={180}>
+        <FadeUp delay={160}>
           <SectionLabel label="ACTION REQUIRED" />
           {dashboard.actionRequired.map(renderCommitmentCard)}
         </FadeUp>
@@ -365,14 +258,14 @@ export default function HomeScreen() {
 
       {/* ── Ongoing Pacts ── */}
       {!isLoading && !error && (
-        <FadeUp delay={220}>
+        <FadeUp delay={200}>
           <SectionLabel label="ONGOING PACTS" />
           {activeCards.length > 0 ? (
             activeCards.map(renderCommitmentCard)
           ) : (
             <NoticeCard
               title="No active pacts"
-              body="Create a new pact to track a commitment."
+              body="Tap + to create a new pact."
             />
           )}
         </FadeUp>
@@ -380,7 +273,7 @@ export default function HomeScreen() {
 
       {/* ── Resolved (only when populated) ── */}
       {!isLoading && !error && dashboard.resolved.length > 0 && (
-        <FadeUp delay={260}>
+        <FadeUp delay={240}>
           <SectionLabel label="RESOLVED" />
           {dashboard.resolved.map(renderCommitmentCard)}
         </FadeUp>
