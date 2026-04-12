@@ -27,19 +27,17 @@ function AppNavigator() {
   }
 
   return (
-    <AppDataProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: OB.bg },
-          animation: "slide_from_right",
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="pact/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-      </Stack>
-    </AppDataProvider>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: OB.bg },
+        animation: "slide_from_right",
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="pact/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="login" options={{ headerShown: false }} />
+    </Stack>
   );
 }
 
@@ -51,8 +49,10 @@ export default function RootLayout() {
     >
       <SafeAreaProvider>
         <PactAuthProvider>
-          <StatusBar style="light" />
-          <AppNavigator />
+          <AppDataProvider>
+            <StatusBar style="light" />
+            <AppNavigator />
+          </AppDataProvider>
         </PactAuthProvider>
       </SafeAreaProvider>
     </Auth0Provider>

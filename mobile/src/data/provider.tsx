@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 
 import { usePactAuth } from "../auth/PactAuthProvider";
 import { createApiAdapter } from "./api";
-import { dataSourceMode, mobileContractDefaults } from "./config";
+import { mobileContractDefaults } from "./config";
 import type {
   CircleDto,
   CommitmentDto,
@@ -12,12 +12,10 @@ import type {
   WalletDto,
 } from "./contracts";
 import type { DataSourceAdapter } from "./gateways";
-import { createMockAdapter } from "./mock";
 
 type AppDataContextValue = {
   isLoading: boolean;
   error: string | null;
-  mode: "mock" | "api";
   currentUser: UserDto | null;
   people: UserDto[];
   wallet: WalletDto | null;
@@ -78,11 +76,8 @@ const mergePeople = (
 };
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
-  const { getAccessToken } = usePactAuth();
-  const adapter: DataSourceAdapter = useMemo(
-    () => (dataSourceMode === "api" ? createApiAdapter(getAccessToken) : createMockAdapter()),
-    [getAccessToken],
-  );
+  const { getAccessToken, isLoading: isAuthLoading, isSignedIn } = usePactAuth();
+  const adapter: DataSourceAdapter = useMemo(() => createApiAdapter(getAccessToken), [getAccessToken]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserDto | null>(null);
@@ -117,8 +112,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    if (isAuthLoading) {
+      return;
+    }
+
+    if (!isSignedIn) {
+      setIsLoading(false);
+      setError(null);
+      setCurrentUser(null);
+      setPeople([]);
+      setWallet(null);
+      setCircles([]);
+      setCommitments([]);
+      return;
+    }
+
     void loadState();
-  }, [adapter]);
+  }, [adapter, isAuthLoading, isSignedIn]);
 
   const ensureCurrentUser = (): UserDto => {
     if (!currentUser) {
@@ -182,7 +192,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       value={{
         isLoading,
         error,
-        mode: dataSourceMode,
         currentUser,
         people,
         wallet,

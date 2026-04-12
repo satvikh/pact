@@ -1,8 +1,3 @@
-export type DataSourceMode = "mock" | "api";
-
-const rawMode = process.env.EXPO_PUBLIC_DATA_SOURCE;
-
-export const dataSourceMode: DataSourceMode = rawMode === "api" ? "api" : "mock";
 export const apiBaseUrl =
   process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:5001";
 

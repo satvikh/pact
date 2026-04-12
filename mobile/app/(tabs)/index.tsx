@@ -17,7 +17,7 @@ import {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { commitments, currentUser, error, isLoading, mode, wallet } = useAppData();
+  const { commitments, currentUser, error, isLoading, wallet } = useAppData();
 
   const dashboard = currentUser
     ? groupCommitmentsForDashboard(commitments, currentUser.id)
@@ -94,8 +94,8 @@ export default function HomeScreen() {
           <Text style={TYPO.dataXl}>{formatCurrency(totalEscrowed)}</Text>
           
           <View style={{ position: "absolute", bottom: 32, right: 32, alignItems: "flex-end" }}>
-            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>MODE</Text>
-            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>{mode.toUpperCase()}</Text>
+            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>NETWORK</Text>
+            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>LIVE API</Text>
           </View>
         </View>
       </FadeUp>
@@ -132,7 +132,7 @@ export default function HomeScreen() {
           ) : (
             <NoticeCard
               title="No active commitments"
-              body="Create a new Pact to see it show up here with live mock state."
+              body="Create a new Pact to see it show up here once your backend data loads."
             />
           )}
         </FadeUp>

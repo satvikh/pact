@@ -17,7 +17,7 @@ import { formatCurrency, getAvailableValidators } from "../../src/data/selectors
 
 export default function CreateScreen() {
   const router = useRouter();
-  const { createCommitment, currentUser, isLoading, mode, people } = useAppData();
+  const { createCommitment, currentUser, isLoading, people } = useAppData();
   const [title, setTitle] = useState("Ship MVP by Friday");
   const [description, setDescription] = useState(
     "Connect the mobile flow to the backend-shaped data layer and get the demo stable.",
@@ -86,7 +86,7 @@ export default function CreateScreen() {
       <FadeUp delay={0}>
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>New Pact</Text>
         <Text style={[TYPO.body, { marginBottom: 12 }]}>Stake capital. Commit publicly. No excuses.</Text>
-        <Text style={TYPO.small}>DATA SOURCE: {mode.toUpperCase()}</Text>
+        <Text style={TYPO.small}>BACKED BY YOUR LIVE PACT ACCOUNT</Text>
       </FadeUp>
 
       <FadeUp delay={100}>
@@ -144,7 +144,7 @@ export default function CreateScreen() {
         ) : availableValidators.length === 0 ? (
           <NoticeCard
             title="No validators available"
-            body="Mock mode seeds collaborators automatically. API mode will need real people data once auth lands."
+            body="No collaborators are available yet for this account."
           />
         ) : (
           <View
