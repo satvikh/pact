@@ -1,25 +1,35 @@
 import Constants from "expo-constants";
 
-type ExpoExtra = {
-  auth0Domain?: string;
-  auth0Scheme?: string;
-  auth0ClientId?: string;
-  auth0Audience?: string;
-  apiBaseUrl?: string;
+type AuthConfig = {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  apiBaseUrl: string;
 };
 
-const extra = (Constants.expoConfig?.extra ?? {}) as ExpoExtra;
+const expoExtra = (Constants.expoConfig?.extra ?? Constants.manifest2?.extra ?? {}) as Partial<{
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  apiBaseUrl: string;
+}>;
 
-export const authConfig = {
-  auth0Domain: extra.auth0Domain?.trim() ?? "",
-  auth0Scheme: extra.auth0Scheme?.trim() ?? "pact",
-  auth0ClientId: extra.auth0ClientId?.trim() ?? "",
-  auth0Audience: extra.auth0Audience?.trim() ?? "",
-  apiBaseUrl: extra.apiBaseUrl?.trim().replace(/\/+$/, "") ?? "",
+export const authConfig: AuthConfig = {
+  supabaseUrl:
+    expoExtra.supabaseUrl?.trim().replace(/\/+$/, "") ??
+    process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, "") ??
+    "",
+  supabaseAnonKey:
+    expoExtra.supabaseAnonKey?.trim() ??
+    (Constants.expoConfig?.extra as { supabaseKey?: string } | undefined)?.supabaseKey?.trim() ??
+    process.env.EXPO_PUBLIC_SUPABASE_KEY?.trim() ??
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ??
+    "",
+  apiBaseUrl:
+    expoExtra.apiBaseUrl?.trim().replace(/\/+$/, "") ??
+    process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ??
+    "http://127.0.0.1:5001",
 };
 
 export const isAuthConfigured =
-  Boolean(authConfig.auth0Domain) &&
-  Boolean(authConfig.auth0ClientId) &&
-  Boolean(authConfig.auth0Audience) &&
+  Boolean(authConfig.supabaseUrl) &&
+  Boolean(authConfig.supabaseAnonKey) &&
   Boolean(authConfig.apiBaseUrl);

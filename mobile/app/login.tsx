@@ -1,25 +1,18 @@
-import { useMemo } from "react";
-import { useLocalSearchParams } from "expo-router";
+import { Redirect } from "expo-router";
 
 import { AuthScreen } from "../src/auth/AuthScreen";
+import { usePactAuth } from "../src/auth/PactAuthProvider";
 
 export default function LoginPage() {
-  const params = useLocalSearchParams<{ error?: string; error_description?: string }>();
+  const { isLoading, isSignedIn } = usePactAuth();
 
-  const authError = useMemo(() => {
-    if (!params.error && !params.error_description) {
-      return null;
-    }
+  if (isLoading) {
+    return null;
+  }
 
-    const description = params.error_description
-      ? decodeURIComponent(params.error_description)
-      : "Authentication failed.";
+  if (isSignedIn) {
+    return <Redirect href="/(tabs)" />;
+  }
 
-    return {
-      title: params.error === "access_denied" ? "Auth0 rejected sign-in" : "Authentication failed",
-      body: description,
-    };
-  }, [params.error, params.error_description]);
-
-  return <AuthScreen authError={authError} />;
+  return <AuthScreen />;
 }

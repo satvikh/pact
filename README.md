@@ -14,38 +14,39 @@ This repo is a monorepo with three parts:
 
 ## Current Architecture
 
-Pact now uses **Auth0 as the only login system**.
+Pact now uses **Supabase Auth as the only login system**.
 
-- **Auth0** handles signup, login, logout, sessions, password reset, and identity.
-- **Backend** verifies Auth0 bearer tokens, resolves the authenticated app user, and
+- **Supabase Auth** handles signup, login, logout, sessions, and identity.
+- **Backend** verifies Supabase bearer tokens, resolves the authenticated app user, and
   enforces protected business actions.
-- **Supabase** remains the database and app-data layer for users, wallets, circles,
+- **Supabase** also remains the database and app-data layer for users, wallets, circles,
   commitments, votes, proofs, and demo escrow state.
 
 This repo uses the backend-centric architecture:
 
-1. The mobile app signs in with Auth0.
-2. The mobile app sends an Auth0 access token to the backend.
-3. The backend validates the JWT using Auth0 issuer, audience, signature, and expiration.
-4. The backend maps the Auth0 `sub` claim to `public.users.auth0_sub`.
+1. The mobile app signs in with Supabase email/password.
+2. The mobile app sends a Supabase access token to the backend.
+3. The backend validates the token through Supabase Auth.
+4. The backend maps the Supabase auth user id to `public.users.supabase_auth_user_id`.
 5. The backend uses Supabase service-role access for business data.
-
-Supabase Third-Party Auth is **not configured in this repo today**, because the client
-does not directly access Supabase as the signed-in user.
 
 ## Identity Model
 
-Auth0 is the source of truth for identity.
+Supabase Auth is the source of truth for identity.
 
-The app links Auth0 identities to its own user table with:
+The app links Supabase auth identities to its own user table with:
 
 - `public.users.id`: app user id
-- `public.users.auth0_sub`: durable Auth0 identity link
+- `public.users.supabase_auth_user_id`: durable Supabase identity link
+
+The legacy `auth0_sub` column can be left in place temporarily during migration. The
+runtime no longer reads it, but preserving it avoids destructive auth cutovers while
+existing users move to Supabase.
 
 Authenticated user bootstrap works in this order:
 
-1. find user by `auth0_sub`
-2. if not found, find exact email match and backfill `auth0_sub`
+1. find user by `supabase_auth_user_id`
+2. if not found, find exact email match and backfill `supabase_auth_user_id`
 3. otherwise create a new app user row
 4. ensure the app wallet exists
 
@@ -126,18 +127,15 @@ SOLANA_SERVER_KEYPAIR_PATH=.devnet-server-keypair.json
 Copy `backend/.env.example` to `.env` and set:
 
 - Supabase URL and service-role key
-- `AUTH0_ISSUER_BASE_URL`
-- `AUTH0_AUDIENCE`
 
 ### Mobile
 
 Copy `mobile/.env.example` to `.env` and set:
 
-- `EXPO_PUBLIC_AUTH0_DOMAIN`
-- `EXPO_PUBLIC_AUTH0_CLIENT_ID`
-- `EXPO_PUBLIC_AUTH0_AUDIENCE`
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 - `EXPO_PUBLIC_API_BASE_URL`
 - `EXPO_PUBLIC_DATA_SOURCE=api`
 
-The mobile app uses the Auth0 React Native SDK, so Expo Go is not supported. Use a
-custom dev client or native build when testing authentication.
+The mobile app signs in directly with Supabase email/password, then uses the returned
+session token for backend requests.

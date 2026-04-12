@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
-    "test": "powershell -Command \"$env:SUPABASE_URL='http://localhost:54321'; $env:SUPABASE_SECRET_KEY='test-secret'; npx tsx --test test/*.test.ts\"",
+    "test": "powershell -Command \"$env:SUPABASE_URL='http://localhost:54321'; $env:SUPABASE_SECRET_KEY='test-secret'; $env:ESCROW_MODE='mocked'; $env:SOLANA_DEMO_TOKEN_MINT='DEMO_USDC_MOCK_MINT'; $env:SOLANA_RPC_URL='https://api.devnet.solana.com'; npx tsx --test test/*.test.ts\"",
     "dashboard:dev": "tsx scripts/generateDevDashboard.ts",
     "distribute:sol": "tsx scripts/distributeDevnetSol.ts",
     "seed:wallets": "tsx scripts/seedDemoWallets.ts",
@@ -23,7 +23,6 @@
     "@supabase/supabase-js": "^2.48.1",
     "dotenv": "^17.4.1",
     "fastify": "^5.2.1",
-    "jose": "^6.2.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {

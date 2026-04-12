@@ -1,25 +1,25 @@
+import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useAuth0 } from "react-native-auth0";
 
 import { fetchCurrentUser, type CurrentUserResponse } from "./api";
-import { authConfig, isAuthConfigured } from "./config";
+import { isAuthConfigured } from "./config";
+import { supabase } from "./supabase";
 
 type PactAuthContextValue = {
-  currentUser: CurrentUserResponse | null;
+  session: Session | null;
+  currentUser: CurrentUserResponse["user"] | null;
   error: string | null;
   getAccessToken: () => Promise<string>;
   isConfigured: boolean;
   isLoading: boolean;
   isSignedIn: boolean;
-  login: () => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshCurrentUser: () => Promise<void>;
 };
 
 const PactAuthContext = createContext<PactAuthContextValue | null>(null);
-const AUTH_SCOPE = "openid profile email";
-const getWebRedirectUrl = () =>
-  typeof window === "undefined" ? undefined : window.location.origin;
 
 const normalizeError = (error: unknown): string => {
   if (
@@ -31,7 +31,7 @@ const normalizeError = (error: unknown): string => {
     return (error as { message: string }).message;
   }
 
-  return "Something went wrong while contacting Auth0";
+  return "Something went wrong while contacting Supabase";
 };
 
 export const PactAuthProvider = ({
@@ -39,142 +39,245 @@ export const PactAuthProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const { authorize, clearSession, getApiCredentials, hasValidCredentials, isLoading, user } =
-    useAuth0();
-  const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUserResponse["user"] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
   const getAccessToken = useCallback(async (): Promise<string> => {
-    const credentials = await getApiCredentials(authConfig.auth0Audience, AUTH_SCOPE);
-    return credentials.accessToken;
-  }, [getApiCredentials]);
+    if (!supabase) {
+      throw new Error("Supabase auth is not configured");
+    }
 
-  const refreshCurrentUser = async () => {
-    if (!isAuthConfigured) {
+    const currentSession = session ?? (await supabase.auth.getSession()).data.session;
+    if (!currentSession?.access_token) {
+      throw new Error("No Supabase session is available");
+    }
+
+    return currentSession.access_token;
+  }, [session]);
+
+  const refreshCurrentUser = useCallback(async (): Promise<void> => {
+    if (!isAuthConfigured || !supabase) {
       setCurrentUser(null);
       setError(null);
-      setIsBootstrapping(false);
       return;
     }
 
-    try {
-      const accessToken = await getAccessToken();
-      const me = await fetchCurrentUser(accessToken);
-      setCurrentUser(me);
-      setError(null);
-    } catch (refreshError) {
-      setCurrentUser(null);
-      setError(normalizeError(refreshError));
-      throw refreshError;
-    } finally {
-      setIsBootstrapping(false);
-    }
-  };
+    const accessToken = await getAccessToken();
+    const me = await fetchCurrentUser(accessToken);
+    setCurrentUser(me.user);
+    setError(null);
+  }, [getAccessToken]);
 
   useEffect(() => {
     let cancelled = false;
 
     const bootstrap = async () => {
-      if (isLoading) {
+      if (!isAuthConfigured || !supabase) {
+        if (!cancelled) {
+          setSession(null);
+          setCurrentUser(null);
+          setError(null);
+          setIsLoading(false);
+        }
         return;
       }
 
-      if (!isAuthConfigured) {
-        if (!cancelled) {
-          setCurrentUser(null);
-          setError(null);
-          setIsBootstrapping(false);
-        }
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (cancelled) {
+        return;
+      }
+
+      if (sessionError) {
+        setError(normalizeError(sessionError));
+        setSession(null);
+        setCurrentUser(null);
+        setIsLoading(false);
+        return;
+      }
+
+      setSession(data.session);
+
+      if (!data.session) {
+        setCurrentUser(null);
+        setError(null);
+        setIsLoading(false);
         return;
       }
 
       try {
-        const hasCredentials = user ? true : await hasValidCredentials();
-        if (!hasCredentials) {
-          if (!cancelled) {
-            setCurrentUser(null);
-            setError(null);
-            setIsBootstrapping(false);
-          }
-          return;
-        }
-
-        const accessToken = await getAccessToken();
-        const me = await fetchCurrentUser(accessToken);
+        const me = await fetchCurrentUser(data.session.access_token);
         if (!cancelled) {
-          setCurrentUser(me);
+          setCurrentUser(me.user);
           setError(null);
-          setIsBootstrapping(false);
+          setIsLoading(false);
         }
       } catch (bootstrapError) {
         if (!cancelled) {
           setCurrentUser(null);
           setError(normalizeError(bootstrapError));
-          setIsBootstrapping(false);
+          setIsLoading(false);
         }
       }
     };
 
     void bootstrap();
 
+    const subscription = supabase?.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (!nextSession) {
+        setCurrentUser(null);
+        setError(null);
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      void fetchCurrentUser(nextSession.access_token)
+        .then((me) => {
+          setCurrentUser(me.user);
+          setError(null);
+        })
+        .catch((authError) => {
+          setCurrentUser(null);
+          setError(normalizeError(authError));
+        })
+        .finally(() => {
+          setIsLoading(false);
+        });
+    });
+
     return () => {
       cancelled = true;
+      subscription?.data.subscription.unsubscribe();
     };
-  }, [getAccessToken, hasValidCredentials, isLoading, user]);
+  }, []);
 
-  const login = async () => {
-    setIsBootstrapping(true);
+  const signIn = useCallback(async (email: string, password: string) => {
+    if (!supabase || !isAuthConfigured) {
+      throw new Error("Supabase auth is not configured");
+    }
+
+    setIsLoading(true);
     setError(null);
 
     try {
-      await authorize(
-        {
-          audience: authConfig.auth0Audience,
-          redirectUrl: getWebRedirectUrl(),
-          scope: AUTH_SCOPE,
-        },
-        {
-          customScheme: authConfig.auth0Scheme,
-        },
-      );
-      await refreshCurrentUser();
-    } catch (loginError) {
-      setIsBootstrapping(false);
-      const message = normalizeError(loginError);
-      if (message !== "a0.session.user_cancelled") {
-        setError(message);
-      }
-    }
-  };
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-  const logout = async () => {
-    try {
-      await clearSession({}, { customScheme: authConfig.auth0Scheme });
-    } catch (logoutError) {
-      const message = normalizeError(logoutError);
-      if (message !== "a0.session.user_cancelled") {
-        setError(message);
+      if (signInError) {
+        throw signInError;
       }
-    } finally {
+
+      if (!data.session?.access_token) {
+        throw new Error("Supabase did not return an authenticated session");
+      }
+
+      const me = await fetchCurrentUser(data.session.access_token);
+      setSession(data.session);
+      setCurrentUser(me.user);
+    } catch (signInError) {
       setCurrentUser(null);
-      setIsBootstrapping(false);
+      const message = normalizeError(signInError);
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, []);
+
+  const signUp = useCallback(async (name: string, email: string, password: string) => {
+    if (!supabase || !isAuthConfigured) {
+      throw new Error("Supabase auth is not configured");
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            name: name.trim(),
+          },
+        },
+      });
+
+      if (signUpError) {
+        throw signUpError;
+      }
+
+      const activeSession =
+        data.session ??
+        (
+          await supabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+          })
+        ).data.session;
+
+      if (!activeSession?.access_token) {
+        throw new Error(
+          "Supabase sign-up succeeded but no session was returned. Disable email confirmation for local MVP testing or confirm the account first.",
+        );
+      }
+
+      const me = await fetchCurrentUser(activeSession.access_token);
+      setSession(activeSession);
+      setCurrentUser(me.user);
+    } catch (signUpError) {
+      setCurrentUser(null);
+      const message = normalizeError(signUpError);
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    if (!supabase) {
+      setSession(null);
+      setCurrentUser(null);
+      setError(null);
+      return;
+    }
+
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) {
+        throw signOutError;
+      }
+    } catch (logoutError) {
+      setError(normalizeError(logoutError));
+      throw logoutError;
+    } finally {
+      setSession(null);
+      setCurrentUser(null);
+      setIsLoading(false);
+    }
+  }, []);
 
   const value = useMemo<PactAuthContextValue>(
     () => ({
+      session,
       currentUser,
       error,
       getAccessToken,
       isConfigured: isAuthConfigured,
-      isLoading: isLoading || isBootstrapping,
-      isSignedIn: Boolean(currentUser),
-      login,
+      isLoading,
+      isSignedIn: Boolean(session?.access_token && currentUser),
+      signIn,
+      signUp,
       logout,
       refreshCurrentUser,
     }),
-    [currentUser, error, getAccessToken, isBootstrapping, isLoading],
+    [currentUser, error, getAccessToken, isLoading, logout, refreshCurrentUser, session, signIn, signUp],
   );
 
   return <PactAuthContext.Provider value={value}>{children}</PactAuthContext.Provider>;

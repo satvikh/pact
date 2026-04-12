@@ -1,13 +1,10 @@
-const auth0Domain = process.env.EXPO_PUBLIC_AUTH0_DOMAIN ?? "example.us.auth0.com";
-const auth0Scheme = "pact";
-
 export default () => ({
   expo: {
     name: "Pact",
     slug: "pact-app",
     version: "1.0.0",
     orientation: "portrait",
-    scheme: auth0Scheme,
+    scheme: "pact",
     icon: "./assets/icon.png",
     userInterfaceStyle: "dark",
     backgroundColor: "#000000",
@@ -31,24 +28,16 @@ export default () => ({
       favicon: "./assets/favicon.png",
       bundler: "metro",
     },
-    plugins: [
-      "expo-router",
-      [
-        "react-native-auth0",
-        {
-          domain: auth0Domain,
-          customScheme: auth0Scheme,
-        },
-      ],
-    ],
+    plugins: ["expo-router"],
     experiments: {
       typedRoutes: true,
     },
     extra: {
-      auth0Domain,
-      auth0Scheme,
-      auth0ClientId: process.env.EXPO_PUBLIC_AUTH0_CLIENT_ID ?? "",
-      auth0Audience: process.env.EXPO_PUBLIC_AUTH0_AUDIENCE ?? "",
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
+      supabaseAnonKey:
+        process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_KEY ?? "",
+      supabaseKey:
+        process.env.EXPO_PUBLIC_SUPABASE_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
       apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:5001",
     },
   },

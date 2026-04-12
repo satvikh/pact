@@ -201,12 +201,14 @@ export function InputField({
   placeholder,
   multiline = false,
   keyboardType,
+  secureTextEntry = false,
 }: {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   multiline?: boolean;
   keyboardType?: "default" | "numeric" | "email-address" | "url";
+  secureTextEntry?: boolean;
 }) {
   return (
     <TextInput
@@ -216,6 +218,7 @@ export function InputField({
       placeholderTextColor={OB.textMuted}
       keyboardType={keyboardType}
       multiline={multiline}
+      secureTextEntry={secureTextEntry}
       style={{
         backgroundColor: OB.surface,
         borderWidth: 1,

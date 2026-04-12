@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAuthenticatedUserResolver } from "../src/modules/auth/auth.service.js";
-import type { Auth0UserProfile } from "../src/modules/auth/auth.types.js";
+import type { SupabaseAuthUserProfile } from "../src/modules/auth/auth.types.js";
 import type { DbUser } from "../src/modules/users/users.types.js";
 import type { DbWallet } from "../src/modules/wallets/wallets.types.js";
 
-const userProfile = (overrides: Partial<Auth0UserProfile> = {}): Auth0UserProfile => ({
-  sub: "auth0|abc123",
+const userProfile = (
+  overrides: Partial<SupabaseAuthUserProfile> = {},
+): SupabaseAuthUserProfile => ({
+  id: "11111111-1111-4111-8111-111111111111",
   email: "person@example.com",
   name: "Pact Person",
-  picture: "https://example.com/avatar.png",
+  avatarUrl: "https://example.com/avatar.png",
   ...overrides,
 });
 
@@ -20,19 +22,19 @@ const makeDependencies = () => {
   let userCounter = 1;
   let walletCounter = 1;
 
-  const findUserByAuth0Sub = async (auth0Sub: string) =>
-    users.find((user) => user.auth0_sub === auth0Sub) ?? null;
+  const findUserBySupabaseAuthUserId = async (supabaseAuthUserId: string) =>
+    users.find((user) => user.supabase_auth_user_id === supabaseAuthUserId) ?? null;
   const findUserByEmail = async (email: string) =>
     users.find((user) => user.email === email) ?? null;
   const createUser = async (input: {
-    auth0Sub: string;
+    supabaseAuthUserId: string;
     name: string;
     email: string;
     avatarUrl?: string | null;
   }) => {
     const user: DbUser = {
       id: `user-${userCounter++}`,
-      auth0_sub: input.auth0Sub,
+      supabase_auth_user_id: input.supabaseAuthUserId,
       name: input.name,
       email: input.email,
       avatar_url: input.avatarUrl ?? null,
@@ -41,9 +43,12 @@ const makeDependencies = () => {
     users.push(user);
     return user;
   };
-  const attachAuth0SubToUser = async (userId: string, auth0Sub: string) => {
+  const attachSupabaseAuthUserIdToUser = async (
+    userId: string,
+    supabaseAuthUserId: string,
+  ) => {
     const user = users.find((entry) => entry.id === userId)!;
-    user.auth0_sub = auth0Sub;
+    user.supabase_auth_user_id = supabaseAuthUserId;
     return user;
   };
   const findWalletByUserId = async (userId: string) =>
@@ -70,9 +75,9 @@ const makeDependencies = () => {
   return {
     deps: {
       createUser,
-      findUserByAuth0Sub,
+      findUserBySupabaseAuthUserId,
       findUserByEmail,
-      attachAuth0SubToUser,
+      attachSupabaseAuthUserIdToUser,
       findWalletByUserId,
       createWalletForUser,
       getUserSolBalance,
@@ -90,7 +95,7 @@ test("first authenticated use creates an app user and wallet", async () => {
 
   assert.equal(users.length, 1);
   assert.equal(wallets.length, 1);
-  assert.equal(currentUser.auth0Sub, "auth0|abc123");
+  assert.equal(currentUser.supabaseAuthUserId, "11111111-1111-4111-8111-111111111111");
   assert.equal(currentUser.wallet.publicKey, "wallet-user-1");
 });
 
@@ -106,11 +111,11 @@ test("repeat authenticated use reuses the same app user", async () => {
   assert.equal(again.id, "user-1");
 });
 
-test("matching email backfills auth0_sub exactly once", async () => {
+test("matching email links supabase_auth_user_id exactly once", async () => {
   const { deps, users, wallets } = makeDependencies();
   users.push({
     id: "existing-user",
-    auth0_sub: null,
+    supabase_auth_user_id: null,
     name: "Existing",
     email: "person@example.com",
     avatar_url: null,
@@ -128,7 +133,10 @@ test("matching email backfills auth0_sub exactly once", async () => {
   const currentUser = await resolveAuthenticatedUser(userProfile());
 
   assert.equal(users.length, 1);
-  assert.equal(users[0]?.auth0_sub, "auth0|abc123");
+  assert.equal(
+    users[0]?.supabase_auth_user_id,
+    "11111111-1111-4111-8111-111111111111",
+  );
   assert.equal(currentUser.id, "existing-user");
   assert.equal(currentUser.wallet.publicKey, "wallet-existing-user");
 });

@@ -33,7 +33,7 @@ const futureSections = [
 
 export default function ProfileScreen() {
   const { commitments, currentUser, wallet } = useAppData();
-  const { isConfigured, logout } = usePactAuth();
+  const { isConfigured, logout, session } = usePactAuth();
 
   if (!currentUser) {
     return (
@@ -116,10 +116,16 @@ export default function ProfileScreen() {
             title="Environment"
             body={
               isConfigured
-                ? "Auth0 is configured and the app is using the authenticated mobile flow."
-                : "Auth0 env vars are missing. This device can render the shell, but live auth is not configured."
+                ? "Supabase auth is configured and this account is using the live session flow."
+                : "Supabase env vars are missing. This device can render the shell, but live auth is not configured."
             }
           />
+          {session?.user.email ? (
+            <NoticeCard
+              title="Authenticated session"
+              body={`Signed in through Supabase as ${session.user.email}.`}
+            />
+          ) : null}
           <CTA label="SIGN OUT" variant="secondary" onPress={() => void logout()} />
         </View>
       </FadeUp>

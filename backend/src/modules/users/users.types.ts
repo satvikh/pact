@@ -18,7 +18,7 @@ export type WalletDto = {
 
 export type DbUser = {
   id: string;
-  auth0_sub: string | null;
+  supabase_auth_user_id: string | null;
   name: string;
   email: string;
   avatar_url: string | null;
