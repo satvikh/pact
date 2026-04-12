@@ -101,6 +101,10 @@ export default function CreateScreen() {
       setSubmitError("Create or join a circle first.");
       return;
     }
+    if (selectedCircle?.chainSyncStatus !== "synced") {
+      setSubmitError("This circle wallet is not ready yet. Open the circle and try again after sync.");
+      return;
+    }
     if (validatorCount < 1) {
       setSubmitError("Invite at least one other person to this circle before creating a pact.");
       return;
@@ -225,7 +229,11 @@ export default function CreateScreen() {
             )}
             {selectedCircle ? (
               <RuleBox
-                text={`${validatorCount} circle member${validatorCount === 1 ? "" : "s"} will validate this pact.`}
+                text={
+                  selectedCircle.chainSyncStatus === "synced"
+                    ? `${validatorCount} circle member${validatorCount === 1 ? "" : "s"} will validate this pact.`
+                    : `Circle wallet sync is ${selectedCircle.chainSyncStatus}. Pacts unlock once the circle wallet is synced.`
+                }
               />
             ) : null}
           </FadeUp>
@@ -279,7 +287,12 @@ export default function CreateScreen() {
               <CTA
                 label={`CREATE PACT & STAKE ${formatCurrency(Number(stakeAmount) || 0)}`}
                 onPress={handleCreatePact}
-                disabled={isSubmitting || !currentUser || circles.length === 0}
+                disabled={
+                  isSubmitting ||
+                  !currentUser ||
+                  circles.length === 0 ||
+                  selectedCircle?.chainSyncStatus !== "synced"
+                }
               />
             </View>
           </FadeUp>

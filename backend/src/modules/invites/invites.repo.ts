@@ -115,3 +115,19 @@ export const acceptCircleInvite = async (
 
   return data as DbCircleInvite | null;
 };
+
+export const createCircleInviteAcceptance = async (input: {
+  inviteId: string;
+  circleId: string;
+  userId: string;
+}): Promise<void> => {
+  const { error } = await supabase.from("circle_invite_acceptances").insert({
+    invite_id: input.inviteId,
+    circle_id: input.circleId,
+    user_id: input.userId,
+  });
+
+  if (error) {
+    throw error;
+  }
+};

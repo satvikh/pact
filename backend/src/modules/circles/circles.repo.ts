@@ -2,7 +2,7 @@ import { supabase } from "../../lib/supabase.js";
 import type { CircleResolutionMode, DbCircle } from "./circles.types.js";
 
 const circleColumns =
-  "id,creator_user_id,title,description,stake_amount,deadline,status,resolution_mode,onchain_circle_address,onchain_vault_address,created_at,resolved_at";
+  "id,creator_user_id,title,description,stake_amount,deadline,status,resolution_mode,onchain_circle_address,onchain_vault_address,chain_sync_status,chain_sync_error,created_at,resolved_at";
 
 type CreateCircleInput = {
   creatorUserId: string;
@@ -50,6 +50,8 @@ export const updateCircleChainAddresses = async (
   input: {
     onchainCircleAddress: string;
     onchainVaultAddress: string;
+    chainSyncStatus?: "pending" | "synced" | "failed";
+    chainSyncError?: string | null;
   },
 ): Promise<DbCircle> => {
   const { data, error } = await supabase
@@ -57,6 +59,32 @@ export const updateCircleChainAddresses = async (
     .update({
       onchain_circle_address: input.onchainCircleAddress,
       onchain_vault_address: input.onchainVaultAddress,
+      chain_sync_status: input.chainSyncStatus ?? "synced",
+      chain_sync_error: input.chainSyncError ?? null,
+    })
+    .eq("id", circleId)
+    .select(circleColumns)
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbCircle;
+};
+
+export const updateCircleChainSyncStatus = async (
+  circleId: string,
+  input: {
+    chainSyncStatus: "pending" | "synced" | "failed";
+    chainSyncError?: string | null;
+  },
+): Promise<DbCircle> => {
+  const { data, error } = await supabase
+    .from("circles")
+    .update({
+      chain_sync_status: input.chainSyncStatus,
+      chain_sync_error: input.chainSyncError ?? null,
     })
     .eq("id", circleId)
     .select(circleColumns)

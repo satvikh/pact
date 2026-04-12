@@ -44,8 +44,8 @@ export default function ProofScreen() {
 
   const handleSubmit = async () => {
     setError(null);
-    if (!/^(https?:\/\/|data:image\/|file:\/\/)/i.test(imageUrl.trim())) {
-      setError("Proof needs an image URL, data image, or local file image URI.");
+    if (!/^(https?:\/\/|data:image\/)/i.test(imageUrl.trim())) {
+      setError("Proof needs an uploaded image URL or data image.");
       return;
     }
 
@@ -73,7 +73,7 @@ export default function ProofScreen() {
         <InputField
           value={imageUrl}
           onChangeText={setImageUrl}
-          placeholder="https://... or file://..."
+          placeholder="https://..."
           keyboardType="url"
         />
         {imageUrl.trim() ? (

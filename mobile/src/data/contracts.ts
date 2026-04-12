@@ -49,6 +49,8 @@ export type CircleDto = {
   resolutionMode: CircleResolutionMode;
   onchainCircleAddress: string | null;
   onchainVaultAddress: string | null;
+  chainSyncStatus: "pending" | "synced" | "failed";
+  chainSyncError: string | null;
   createdAt: string;
   resolvedAt: string | null;
   members: CircleMemberDto[];

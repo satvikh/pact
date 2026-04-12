@@ -80,9 +80,19 @@ export default function CircleDetailScreen() {
         ) : null}
         <View style={{ flexDirection: "row", gap: 16, marginBottom: 28 }}>
           <MetricBox value={String(circle.members.length)} label="MEMBERS" valueColor={OB.accent} />
-          <MetricBox value={String(circlePacts.length)} label="PACTS" />
+          <MetricBox
+            value={circle.chainSyncStatus.toUpperCase()}
+            label="WALLET"
+            valueColor={circle.chainSyncStatus === "synced" ? OB.accent : OB.warning}
+          />
         </View>
-        <RuleBox text="Every pact in this circle is validated by circle members. Invite once, then let people join with the code." />
+        <RuleBox
+          text={
+            circle.chainSyncStatus === "synced"
+              ? `Circle wallet ${circle.onchainCircleAddress ?? "ready"} backs pacts in this circle.`
+              : circle.chainSyncError ?? "Circle wallet sync is pending."
+          }
+        />
       </FadeUp>
 
       <FadeUp delay={100}>

@@ -7,6 +7,7 @@ import {
   findCircleById,
   findCirclesByIds,
   updateCircleChainAddresses,
+  updateCircleChainSyncStatus,
 } from "./circles.repo.js";
 import {
   createCircleMembers,
@@ -43,6 +44,8 @@ const toCircleDto = (circle: DbCircle, members: DbCircleMember[]): CircleDto => 
   resolutionMode: circle.resolution_mode,
   onchainCircleAddress: circle.onchain_circle_address,
   onchainVaultAddress: circle.onchain_vault_address,
+  chainSyncStatus: circle.chain_sync_status,
+  chainSyncError: circle.chain_sync_error,
   createdAt: circle.created_at,
   resolvedAt: circle.resolved_at,
   members: members.map(toMemberDto),
@@ -92,20 +95,6 @@ export const createCircleWithMembers = async (
       creatorUserId,
     });
 
-    const creatorWallet = await findWalletByUserId(creatorUserId);
-    if (!creatorWallet) {
-      throw notFound("Creator wallet not found", { creatorUserId });
-    }
-
-    const chainRecord = await chainService.createCircleRecord({
-      circleId: circle.id,
-      creatorWalletAddress: creatorWallet.public_key,
-    });
-    circle = await updateCircleChainAddresses(circle.id, {
-      onchainCircleAddress: chainRecord.circleAddress,
-      onchainVaultAddress: chainRecord.vaultAddress,
-    });
-
     const members = await createCircleMembers(
       [
         {
@@ -119,6 +108,29 @@ export const createCircleWithMembers = async (
         role: member.role,
       })),
     );
+
+    try {
+      const creatorWallet = await findWalletByUserId(creatorUserId);
+      if (!creatorWallet) {
+        throw notFound("Creator wallet not found", { creatorUserId });
+      }
+
+      const chainRecord = await chainService.createCircleRecord({
+        circleId: circle.id,
+        creatorWalletAddress: creatorWallet.public_key,
+      });
+      circle = await updateCircleChainAddresses(circle.id, {
+        onchainCircleAddress: chainRecord.circleAddress,
+        onchainVaultAddress: chainRecord.vaultAddress,
+        chainSyncStatus: "synced",
+      });
+    } catch (chainError) {
+      circle = await updateCircleChainSyncStatus(circle.id, {
+        chainSyncStatus: "failed",
+        chainSyncError:
+          chainError instanceof Error ? chainError.message : String(chainError),
+      });
+    }
 
     return { circle: toCircleDto(circle, members) };
   } catch (error) {

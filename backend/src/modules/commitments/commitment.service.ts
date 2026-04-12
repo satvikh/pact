@@ -182,6 +182,18 @@ export const createCommitment = async (
     throw notFound("Circle not found", { circleId: input.circleId });
   }
 
+  if (
+    circle.chain_sync_status !== "synced" ||
+    !circle.onchain_circle_address ||
+    !circle.onchain_vault_address
+  ) {
+    throw conflict("Circle wallet is not ready for pacts yet", {
+      circleId: input.circleId,
+      chainSyncStatus: circle.chain_sync_status,
+      chainSyncError: circle.chain_sync_error,
+    });
+  }
+
   const circleMembers = await findCircleMembersByCircleId(input.circleId);
   if (!circleMembers.some((member) => member.user_id === creatorId)) {
     throw forbidden("Only circle members can create pacts in this circle", {

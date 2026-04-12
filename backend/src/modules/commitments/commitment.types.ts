@@ -45,9 +45,8 @@ export const submitProofBodySchema = z.object({
   imageUrl: z.string().trim().refine(
     (value) =>
       /^https?:\/\//i.test(value) ||
-      /^data:image\//i.test(value) ||
-      /^file:\/\//i.test(value),
-    "Proof must be an http, data image, or file image URL",
+      /^data:image\//i.test(value),
+    "Proof must be an http or data image URL",
   ),
   note: z.string().trim().max(1000).nullable().optional(),
 });

@@ -9,3 +9,32 @@ alter table public.demo_escrows
 
 create index if not exists demo_escrows_circle_id_idx
   on public.demo_escrows (circle_id);
+
+alter table public.circles
+  add column if not exists chain_sync_status text not null default 'pending'
+    check (chain_sync_status in ('pending', 'synced', 'failed')),
+  add column if not exists chain_sync_error text;
+
+create table if not exists public.circle_wallets (
+  circle_id uuid primary key references public.circles(id) on delete cascade,
+  public_key text not null unique,
+  encrypted_private_key text not null,
+  vault_token_account text,
+  environment text not null check (environment in ('devnet', 'localnet')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.circle_invite_acceptances (
+  id uuid primary key default gen_random_uuid(),
+  invite_id uuid not null references public.circle_invites(id) on delete cascade,
+  circle_id uuid not null references public.circles(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
+  accepted_at timestamptz not null default now()
+);
+
+create unique index if not exists circle_invite_acceptances_invite_id_user_id_idx
+  on public.circle_invite_acceptances (invite_id, user_id);
+
+create index if not exists circle_invite_acceptances_circle_id_idx
+  on public.circle_invite_acceptances (circle_id, accepted_at desc);
