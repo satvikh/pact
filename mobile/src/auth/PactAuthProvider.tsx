@@ -180,6 +180,7 @@ export const PactAuthProvider = ({
       setSession(data.session);
       setCurrentUser(me.user);
     } catch (signInError) {
+      await supabase.auth.signOut().catch(() => undefined);
       setCurrentUser(null);
       const message = normalizeError(signInError);
       setError(message);
@@ -231,6 +232,7 @@ export const PactAuthProvider = ({
       setSession(activeSession);
       setCurrentUser(me.user);
     } catch (signUpError) {
+      await supabase.auth.signOut().catch(() => undefined);
       setCurrentUser(null);
       const message = normalizeError(signUpError);
       setError(message);

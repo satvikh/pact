@@ -26,9 +26,36 @@ export const fetchCurrentUser = async (
     },
   });
 
-  const body = await response.json().catch(() => null);
+  const rawBody = await response.text();
+  const body = rawBody ? ((() => {
+    try {
+      return JSON.parse(rawBody) as unknown;
+    } catch {
+      return null;
+    }
+  })()) : null;
+
   if (!response.ok) {
-    throw new Error(body?.error?.message ?? "Could not load your Pact profile");
+    const errorMessage =
+      typeof body === "object" &&
+      body !== null &&
+      "error" in body &&
+      typeof (body as { error?: { message?: unknown } }).error?.message === "string"
+        ? ((body as { error?: { message?: string } }).error?.message ?? "Could not load your Pact profile")
+        : "Could not load your Pact profile";
+    throw new Error(errorMessage);
+  }
+
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("user" in body) ||
+    !("wallet" in body) ||
+    !(body as { user?: unknown }).user
+  ) {
+    throw new Error(
+      "Backend auth response was invalid. Check that EXPO_PUBLIC_API_BASE_URL points at the backend deployment.",
+    );
   }
 
   return body as CurrentUserResponse;
