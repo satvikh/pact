@@ -54,7 +54,7 @@ export function PactCard({
           shadowOffset: { width: 0, height: 3 },
         }}
       >
-        {/* Left accent bar */}
+        {/* Left accent bar OKAYYYYYYYY */}
         <View
           style={{
             width: 4,
