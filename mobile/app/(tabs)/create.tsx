@@ -13,44 +13,98 @@ import {
   SectionLabel,
 } from "../../src/components/ui/primitives";
 import { useAppData } from "../../src/data/provider";
-import { formatCurrency, getAvailableValidators } from "../../src/data/selectors";
+import { formatCurrency } from "../../src/data/selectors";
+
+type CreateMode = "pact" | "circle" | "join";
 
 export default function CreateScreen() {
   const router = useRouter();
-  const { createCommitment, currentUser, isLoading, people } = useAppData();
+  const {
+    acceptInvite,
+    circles,
+    createCircle,
+    createCommitment,
+    currentUser,
+    isLoading,
+  } = useAppData();
+  const [mode, setMode] = useState<CreateMode>("pact");
+  const [circleTitle, setCircleTitle] = useState("Launch Crew");
+  const [circleDescription, setCircleDescription] = useState(
+    "A small circle for shipping, proving, and keeping each other honest.",
+  );
+  const [inviteCode, setInviteCode] = useState("");
+  const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
   const [title, setTitle] = useState("Ship MVP by Friday");
   const [description, setDescription] = useState(
-    "Connect the mobile flow to the backend-shaped data layer and get the demo stable.",
+    "Finish the demo flow, submit proof, and let the circle validate it.",
   );
   const [stakeAmount, setStakeAmount] = useState("50");
   const [deadlineDays, setDeadlineDays] = useState(3);
-  const [validatorIds, setValidatorIds] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const availableValidators = getAvailableValidators(people, currentUser?.id ?? "");
 
   useEffect(() => {
-    if (validatorIds.length === 0 && availableValidators.length >= 2) {
-      setValidatorIds(availableValidators.slice(0, 2).map((person) => person.id));
+    if (!selectedCircleId && circles.length > 0) {
+      setSelectedCircleId(circles[0].id);
     }
-  }, [availableValidators, validatorIds.length]);
+  }, [circles, selectedCircleId]);
 
-  const toggleValidator = (validatorId: string) => {
-    setValidatorIds((current) => {
-      if (current.includes(validatorId)) {
-        return current.filter((entry) => entry !== validatorId);
-      }
-      if (current.length >= 3) {
-        return current;
-      }
-      return [...current, validatorId];
-    });
+  const selectedCircle = circles.find((circle) => circle.id === selectedCircleId);
+  const validatorCount = selectedCircle
+    ? selectedCircle.members.filter((member) => member.userId !== currentUser?.id).length
+    : 0;
+
+  const handleCreateCircle = async () => {
+    setSubmitError(null);
+    if (!circleTitle.trim()) {
+      setSubmitError("Circle name is required.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const circle = await createCircle({
+        title: circleTitle,
+        description: circleDescription,
+      });
+      router.push(`/circle/${circle.id}` as any);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Could not create circle");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleCreate = async () => {
+  const handleJoinCircle = async () => {
+    setSubmitError(null);
+    if (!inviteCode.trim()) {
+      setSubmitError("Enter a circle invite code.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const accepted = await acceptInvite(inviteCode);
+      router.push(`/circle/${accepted.circleId}` as any);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Could not join circle");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreatePact = async () => {
     setSubmitError(null);
     const numericStake = Number(stakeAmount);
 
+    if (!selectedCircleId) {
+      setSubmitError("Create or join a circle first.");
+      return;
+    }
+    if (validatorCount < 1) {
+      setSubmitError("Invite at least one other person to this circle before creating a pact.");
+      return;
+    }
     if (!title.trim()) {
       setSubmitError("Title is required.");
       return;
@@ -59,148 +113,178 @@ export default function CreateScreen() {
       setSubmitError("Stake amount must be a positive number.");
       return;
     }
-    if (validatorIds.length < 2 || validatorIds.length > 3) {
-      setSubmitError("Select between 2 and 3 validators.");
-      return;
-    }
 
     setIsSubmitting(true);
     try {
       const commitment = await createCommitment({
+        circleId: selectedCircleId,
         title,
         description,
         stakeAmount,
         deadlineDays,
-        validatorIds,
+        validatorIds: [],
       });
       router.push(`/pact/${commitment.id}`);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Could not create commitment");
+      setSubmitError(error instanceof Error ? error.message : "Could not create pact");
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const renderError = () =>
+    submitError ? (
+      <View style={{ marginTop: 16 }}>
+        <NoticeCard title="Could not continue" body={submitError} />
+      </View>
+    ) : null;
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: OB.bg }}
+      contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+      showsVerticalScrollIndicator={false}
+    >
       <FadeUp delay={0}>
-        <Text style={[TYPO.h1, { marginBottom: 12 }]}>New Pact</Text>
-        <Text style={[TYPO.body, { marginBottom: 12 }]}>Stake capital. Commit publicly. No excuses.</Text>
-        <Text style={TYPO.small}>BACKED BY YOUR LIVE PACT ACCOUNT</Text>
-      </FadeUp>
-
-      <FadeUp delay={100}>
-        <FieldLabel text="COMMITMENT" />
-        <InputField value={title} onChangeText={setTitle} placeholder="Ship MVP by Friday" />
-        <View style={{ marginTop: 12, marginBottom: 32 }}>
-          <InputField
-            value={description}
-            onChangeText={setDescription}
-            placeholder="Describe what this commitment covers."
-            multiline
-          />
-        </View>
-      </FadeUp>
-
-      <FadeUp delay={150}>
-        <FieldLabel text="STAKE AMOUNT" />
-        <InputField
-          value={stakeAmount}
-          onChangeText={setStakeAmount}
-          placeholder="50"
-          keyboardType="numeric"
-        />
-        <Text style={[TYPO.small, { textAlign: "center", marginTop: 12, marginBottom: 32 }]}>
-          {Number.isFinite(Number(stakeAmount)) ? `${formatCurrency(Number(stakeAmount) || 0)} will be locked on create.` : "Enter a number"}
+        <Text style={[TYPO.h1, { marginBottom: 12 }]}>Create</Text>
+        <Text style={[TYPO.body, { marginBottom: 20 }]}>
+          Build a circle, join one with a code, or make a pact for your circle to validate.
         </Text>
+        <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
+          <ChoiceChip label="PACT" selected={mode === "pact"} onPress={() => setMode("pact")} />
+          <ChoiceChip label="CIRCLE" selected={mode === "circle"} onPress={() => setMode("circle")} />
+          <ChoiceChip label="JOIN CODE" selected={mode === "join"} onPress={() => setMode("join")} />
+        </View>
       </FadeUp>
 
-      <FadeUp delay={200}>
-        <FieldLabel text="DEADLINE" />
-        <View style={{ flexDirection: "row", gap: 12, marginBottom: 32 }}>
-          {[1, 3, 7].map((days) => (
-            <ChoiceChip
-              key={days}
-              label={`${days} DAY${days > 1 ? "S" : ""}`}
-              selected={deadlineDays === days}
-              onPress={() => setDeadlineDays(days)}
+      {mode === "circle" ? (
+        <FadeUp delay={100}>
+          <SectionLabel label="NEW CIRCLE" />
+          <FieldLabel text="CIRCLE NAME" />
+          <InputField value={circleTitle} onChangeText={setCircleTitle} placeholder="Launch Crew" />
+          <View style={{ marginTop: 12 }}>
+            <FieldLabel text="PURPOSE" />
+            <InputField
+              value={circleDescription}
+              onChangeText={setCircleDescription}
+              placeholder="What will this group hold each other to?"
+              multiline
             />
-          ))}
-        </View>
-        <RuleBox text={`This commitment will be due ${deadlineDays} day${deadlineDays > 1 ? "s" : ""} after creation.`} />
-      </FadeUp>
+          </View>
+          <View style={{ marginTop: 20 }}>
+            <RuleBox text="After creation, open the circle to generate one reusable invite code." />
+          </View>
+          {renderError()}
+          <View style={{ marginTop: 32 }}>
+            <CTA label="CREATE CIRCLE" onPress={handleCreateCircle} disabled={isSubmitting || !currentUser} />
+          </View>
+        </FadeUp>
+      ) : null}
 
-      <FadeUp delay={250}>
-        <FieldLabel text="PROOF TYPE" />
-        <View style={{ flexDirection: "row", gap: 12, marginBottom: 32 }}>
-          <ChoiceChip label="SCREENSHOT" selected />
-        </View>
-      </FadeUp>
-
-      <FadeUp delay={300}>
-        <SectionLabel label="VALIDATORS" />
-        {isLoading ? (
-          <NoticeCard title="Loading people" body="Hydrating the demo collaborator list." />
-        ) : availableValidators.length === 0 ? (
-          <NoticeCard
-            title="No validators available"
-            body="No collaborators are available yet for this account."
+      {mode === "join" ? (
+        <FadeUp delay={100}>
+          <SectionLabel label="JOIN CIRCLE" />
+          <FieldLabel text="INVITE CODE" />
+          <InputField
+            value={inviteCode}
+            onChangeText={setInviteCode}
+            placeholder="PACT-AB12"
           />
-        ) : (
-          <View
-            style={{
-              backgroundColor: OB.surface,
-              borderWidth: 1,
-              borderColor: OB.borderBright,
-              borderRadius: 8,
-              padding: 16,
-              marginBottom: 20,
-              gap: 12,
-            }}
-          >
-            {availableValidators.map((person) => {
-              const selected = validatorIds.includes(person.id);
-              return (
-                <View
-                  key={person.id}
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 16,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={TYPO.h3}>{person.name}</Text>
-                    <Text style={TYPO.small}>{person.email}</Text>
-                  </View>
+          <View style={{ marginTop: 20 }}>
+            <RuleBox text="One code gets you into the circle. New pacts created there will use circle members as validators." />
+          </View>
+          {renderError()}
+          <View style={{ marginTop: 32 }}>
+            <CTA label="JOIN CIRCLE" onPress={handleJoinCircle} disabled={isSubmitting || !currentUser} />
+          </View>
+        </FadeUp>
+      ) : null}
+
+      {mode === "pact" ? (
+        <>
+          <FadeUp delay={100}>
+            <SectionLabel label="CIRCLE" />
+            {isLoading ? (
+              <NoticeCard title="Loading circles" body="Hydrating your circles and pact roster." />
+            ) : circles.length === 0 ? (
+              <NoticeCard
+                title="Create a circle first"
+                body="Pacts now live inside circles so members can validate each other."
+              />
+            ) : (
+              <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
+                {circles.map((circle) => (
                   <ChoiceChip
-                    label={selected ? "ADDED" : "ADD"}
-                    selected={selected}
-                    onPress={() => toggleValidator(person.id)}
+                    key={circle.id}
+                    label={circle.title.toUpperCase()}
+                    selected={selectedCircleId === circle.id}
+                    onPress={() => setSelectedCircleId(circle.id)}
                   />
-                </View>
-              );
-            })}
-          </View>
-        )}
-        <RuleBox text={`Majority vote applies. ${validatorIds.length} validator${validatorIds.length === 1 ? "" : "s"} selected.`} />
-      </FadeUp>
+                ))}
+              </View>
+            )}
+            {selectedCircle ? (
+              <RuleBox
+                text={`${validatorCount} circle member${validatorCount === 1 ? "" : "s"} will validate this pact.`}
+              />
+            ) : null}
+          </FadeUp>
 
-      <FadeUp delay={350}>
-        {submitError ? (
-          <View style={{ marginBottom: 16 }}>
-            <NoticeCard title="Could not create commitment" body={submitError} />
-          </View>
-        ) : null}
-        <View style={{ marginTop: 40 }}>
-          <CTA
-            label={`CREATE PACT & STAKE ${formatCurrency(Number(stakeAmount) || 0)}`}
-            onPress={handleCreate}
-            disabled={isSubmitting || !currentUser}
-          />
-        </View>
-      </FadeUp>
+          <FadeUp delay={150}>
+            <FieldLabel text="PACT" />
+            <InputField value={title} onChangeText={setTitle} placeholder="Ship MVP by Friday" />
+            <View style={{ marginTop: 12, marginBottom: 32 }}>
+              <InputField
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Describe the proof your circle should expect."
+                multiline
+              />
+            </View>
+          </FadeUp>
+
+          <FadeUp delay={200}>
+            <FieldLabel text="STAKE AMOUNT" />
+            <InputField
+              value={stakeAmount}
+              onChangeText={setStakeAmount}
+              placeholder="50"
+              keyboardType="numeric"
+            />
+            <Text style={[TYPO.small, { textAlign: "center", marginTop: 12, marginBottom: 32 }]}>
+              {Number.isFinite(Number(stakeAmount))
+                ? `${formatCurrency(Number(stakeAmount) || 0)} will be locked on create.`
+                : "Enter a number"}
+            </Text>
+          </FadeUp>
+
+          <FadeUp delay={250}>
+            <FieldLabel text="DEADLINE" />
+            <View style={{ flexDirection: "row", gap: 12, marginBottom: 32 }}>
+              {[1, 3, 7].map((days) => (
+                <ChoiceChip
+                  key={days}
+                  label={`${days} DAY${days > 1 ? "S" : ""}`}
+                  selected={deadlineDays === days}
+                  onPress={() => setDeadlineDays(days)}
+                />
+              ))}
+            </View>
+            <RuleBox text="Photo evidence opens validation for the circle." />
+          </FadeUp>
+
+          <FadeUp delay={300}>
+            {renderError()}
+            <View style={{ marginTop: 32 }}>
+              <CTA
+                label={`CREATE PACT & STAKE ${formatCurrency(Number(stakeAmount) || 0)}`}
+                onPress={handleCreatePact}
+                disabled={isSubmitting || !currentUser || circles.length === 0}
+              />
+            </View>
+          </FadeUp>
+        </>
+      ) : null}
     </ScrollView>
   );
 }

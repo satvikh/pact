@@ -5,8 +5,11 @@ import { createApiAdapter } from "./api";
 import { mobileContractDefaults } from "./config";
 import type {
   CircleDto,
+  CircleInviteDto,
   CommitmentDto,
+  AcceptInviteDto,
   CreateCommitmentForm,
+  CreateCircleInput,
   CurrentUserContext,
   UpdateCommitmentDetailsInput,
   UserDto,
@@ -28,6 +31,9 @@ type AppDataContextValue = {
   submitProof: (commitmentId: string, imageUrl: string, note: string) => Promise<CommitmentDto>;
   castVote: (commitmentId: string, decision: "approve" | "reject") => Promise<CommitmentDto>;
   resolveCommitment: (commitmentId: string) => Promise<CommitmentDto>;
+  createCircle: (input: CreateCircleInput) => Promise<CircleDto>;
+  createCircleInvite: (circleId: string) => Promise<CircleInviteDto>;
+  acceptInvite: (code: string) => Promise<AcceptInviteDto>;
   updateCommitmentDetails: (
     commitmentId: string,
     input: UpdateCommitmentDetailsInput,
@@ -190,6 +196,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     ensureCurrentUser();
     const created = await adapter.commitments.createCommitment({
       title: form.title.trim(),
+      circleId: form.circleId,
       description: form.description.trim() || null,
       stakeAmount: Number(form.stakeAmount),
       tokenSymbol: mobileContractDefaults.tokenSymbol,
@@ -199,11 +206,32 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         Date.now() + form.deadlineDays * 24 * 60 * 60 * 1000,
       ).toISOString(),
       proofType: "screenshot",
-      validatorIds: form.validatorIds,
+      validatorIds: form.validatorIds.length > 0 ? form.validatorIds : undefined,
       lockStake: true,
     });
     await loadState();
     return created;
+  };
+
+  const createCircle = async (input: CreateCircleInput): Promise<CircleDto> => {
+    const created = await adapter.circles.createCircle({
+      title: input.title.trim(),
+      description: input.description?.trim() || null,
+    });
+    await loadState();
+    return created;
+  };
+
+  const createCircleInvite = async (circleId: string): Promise<CircleInviteDto> => {
+    const invite = await adapter.circles.createInvite(circleId);
+    await loadState();
+    return invite;
+  };
+
+  const acceptInvite = async (code: string): Promise<AcceptInviteDto> => {
+    const accepted = await adapter.circles.acceptInvite(code.trim().toUpperCase());
+    await loadState();
+    return accepted;
   };
 
   const submitProof = async (
@@ -291,6 +319,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         getCommitment: (commitmentId) =>
           commitments.find((commitment) => commitment.id === commitmentId),
         createCommitment,
+        createCircle,
+        createCircleInvite,
+        acceptInvite,
         submitProof,
         castVote,
         resolveCommitment,

@@ -1,9 +1,12 @@
-import { badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
+import { AppError, badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
+import { chainService } from "../chain/chain.service.js";
+import { findWalletByUserId } from "../wallets/wallets.repo.js";
 import {
   createCircle,
   deleteCircleById,
   findCircleById,
   findCirclesByIds,
+  updateCircleChainAddresses,
 } from "./circles.repo.js";
 import {
   createCircleMembers,
@@ -46,7 +49,7 @@ const toCircleDto = (circle: DbCircle, members: DbCircleMember[]): CircleDto => 
 });
 
 const validateCreateCircleBusinessRules = (input: CreateCircleBody) => {
-  const memberUserIds = input.members.map((member) => member.userId);
+  const memberUserIds = input.members?.map((member) => member.userId) ?? [];
   const uniqueMemberUserIds = new Set(memberUserIds);
 
   if (uniqueMemberUserIds.size !== memberUserIds.length) {
@@ -72,10 +75,10 @@ export const createCircleWithMembers = async (
   validateCreateCircleBusinessRules(input);
   await assertUsersExist([
     creatorUserId,
-    ...input.members.map((member) => member.userId),
+    ...(input.members?.map((member) => member.userId) ?? []),
   ]);
 
-  if (input.members.some((member) => member.userId === creatorUserId)) {
+  if (input.members?.some((member) => member.userId === creatorUserId)) {
     throw badRequest("Creator should not be repeated in invited members", {
       creatorUserId,
     });
@@ -88,13 +91,28 @@ export const createCircleWithMembers = async (
       ...input,
       creatorUserId,
     });
+
+    const creatorWallet = await findWalletByUserId(creatorUserId);
+    if (!creatorWallet) {
+      throw notFound("Creator wallet not found", { creatorUserId });
+    }
+
+    const chainRecord = await chainService.createCircleRecord({
+      circleId: circle.id,
+      creatorWalletAddress: creatorWallet.public_key,
+    });
+    circle = await updateCircleChainAddresses(circle.id, {
+      onchainCircleAddress: chainRecord.circleAddress,
+      onchainVaultAddress: chainRecord.vaultAddress,
+    });
+
     const members = await createCircleMembers(
       [
         {
           userId: creatorUserId,
           role: "creator" as const,
         },
-        ...input.members,
+        ...(input.members ?? []),
       ].map((member) => ({
         circleId: circle!.id,
         userId: member.userId,
@@ -106,6 +124,10 @@ export const createCircleWithMembers = async (
   } catch (error) {
     if (circle) {
       await deleteCircleById(circle.id);
+    }
+
+    if (error instanceof AppError) {
+      throw error;
     }
 
     throw internal("Could not create circle", {

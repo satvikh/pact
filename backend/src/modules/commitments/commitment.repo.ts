@@ -11,7 +11,7 @@ import type {
 } from "./commitment.types.js";
 
 const commitmentColumns =
-  "id,creator_id,title,description,stake_amount,token_symbol,token_mint_address,environment,deadline,proof_type,status,escrow_mode,escrow_reference,resolution_rule,created_at,updated_at";
+  "id,circle_id,creator_id,title,description,stake_amount,token_symbol,token_mint_address,environment,deadline,proof_type,status,escrow_mode,escrow_reference,resolution_rule,created_at,updated_at";
 
 export const createCommitmentRecord = async (
   input: CreateCommitmentInput,
@@ -20,6 +20,7 @@ export const createCommitmentRecord = async (
     .from("commitments")
     .insert({
       creator_id: input.creatorId,
+      circle_id: input.circleId,
       title: input.title,
       description: input.description ?? null,
       stake_amount: input.stakeAmount,
@@ -94,6 +95,7 @@ export const deleteCommitmentById = async (commitmentId: string): Promise<void> 
 export const listCommitmentRecords = async (filters: {
   creatorId?: string;
   status?: CommitmentStatus;
+  circleId?: string;
 }): Promise<DbCommitment[]> => {
   let query = supabase
     .from("commitments")
@@ -108,6 +110,10 @@ export const listCommitmentRecords = async (filters: {
     query = query.eq("status", filters.status);
   }
 
+  if (filters.circleId) {
+    query = query.eq("circle_id", filters.circleId);
+  }
+
   const { data, error } = await query;
 
   if (error) {
@@ -120,6 +126,7 @@ export const listCommitmentRecords = async (filters: {
 export const findCommitmentsByIds = async (
   commitmentIds: string[],
   status?: CommitmentStatus,
+  circleId?: string,
 ): Promise<DbCommitment[]> => {
   if (commitmentIds.length === 0) {
     return [];
@@ -133,6 +140,10 @@ export const findCommitmentsByIds = async (
 
   if (status) {
     query = query.eq("status", status);
+  }
+
+  if (circleId) {
+    query = query.eq("circle_id", circleId);
   }
 
   const { data, error } = await query;

@@ -13,17 +13,14 @@ export const createCircleInviteParamsSchema = z.object({
 });
 
 export const createCircleInviteBodySchema = z.object({
-  inviterUserId: z.string().uuid(),
-  role: invitedCircleRoleSchema,
+  role: invitedCircleRoleSchema.default("member"),
 });
 
 export const inviteCodeParamsSchema = z.object({
   code: inviteCodeSchema,
 });
 
-export const acceptCircleInviteBodySchema = z.object({
-  userId: z.string().uuid(),
-});
+export const acceptCircleInviteBodySchema = z.object({}).optional().default({});
 
 export type CreateCircleInviteParams = z.infer<typeof createCircleInviteParamsSchema>;
 export type CreateCircleInviteBody = z.infer<typeof createCircleInviteBodySchema>;
@@ -70,4 +67,3 @@ export type AcceptCircleInviteResponse = {
   circleId: string;
   role: InvitedCircleRole;
 };
-

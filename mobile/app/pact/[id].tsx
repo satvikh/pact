@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { Image, View, Text, ScrollView } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { OB, TYPO } from "../../src/theme/obsidian";
 import {
@@ -204,8 +204,21 @@ export default function DetailScreen() {
       <FadeUp delay={300}>
         {commitment.proof ? (
           <View style={{ marginBottom: 24 }}>
+            <Image
+              source={{ uri: commitment.proof.imageUrl }}
+              style={{
+                width: "100%",
+                height: 240,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: OB.borderBright,
+                marginBottom: 14,
+                backgroundColor: OB.surface,
+              }}
+              resizeMode="cover"
+            />
             <NoticeCard
-              title="Proof submitted"
+              title="Photo evidence submitted"
               body={commitment.proof.note ?? "Evidence uploaded and waiting for validator decisions."}
             />
           </View>

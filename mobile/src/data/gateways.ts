@@ -1,10 +1,13 @@
 import type {
   CastVoteInput,
   CircleDto,
+  AcceptInviteDto,
   CommitmentDto,
   CreateCircleInput,
   CreateCommitmentInput,
   CurrentUserContext,
+  CircleInviteDto,
+  InvitePreviewDto,
   ListCommitmentsFilters,
   SubmitProofInput,
   WalletDto,
@@ -22,6 +25,9 @@ export interface CirclesGateway {
   listCircles(): Promise<CircleDto[]>;
   getCircle(circleId: string): Promise<CircleDto>;
   createCircle(input: CreateCircleInput): Promise<CircleDto>;
+  createInvite(circleId: string): Promise<CircleInviteDto>;
+  getInvitePreview(code: string): Promise<InvitePreviewDto>;
+  acceptInvite(code: string): Promise<AcceptInviteDto>;
 }
 
 export interface CommitmentsGateway {

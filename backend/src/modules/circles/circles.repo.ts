@@ -8,9 +8,9 @@ type CreateCircleInput = {
   creatorUserId: string;
   title: string;
   description?: string | null;
-  stakeAmount: number;
-  deadline: string;
-  resolutionMode: CircleResolutionMode;
+  stakeAmount?: number;
+  deadline?: string;
+  resolutionMode?: CircleResolutionMode;
 };
 
 export const createCircle = async (input: CreateCircleInput): Promise<DbCircle> => {
@@ -20,10 +20,10 @@ export const createCircle = async (input: CreateCircleInput): Promise<DbCircle> 
       creator_user_id: input.creatorUserId,
       title: input.title,
       description: input.description ?? null,
-      stake_amount: input.stakeAmount,
-      deadline: input.deadline,
+      stake_amount: input.stakeAmount ?? 1,
+      deadline: input.deadline ?? new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000).toISOString(),
       status: "funding",
-      resolution_mode: input.resolutionMode,
+      resolution_mode: input.resolutionMode ?? "vote",
       onchain_circle_address: null,
       onchain_vault_address: null,
     })
@@ -43,6 +43,30 @@ export const deleteCircleById = async (circleId: string): Promise<void> => {
   if (error) {
     throw error;
   }
+};
+
+export const updateCircleChainAddresses = async (
+  circleId: string,
+  input: {
+    onchainCircleAddress: string;
+    onchainVaultAddress: string;
+  },
+): Promise<DbCircle> => {
+  const { data, error } = await supabase
+    .from("circles")
+    .update({
+      onchain_circle_address: input.onchainCircleAddress,
+      onchain_vault_address: input.onchainVaultAddress,
+    })
+    .eq("id", circleId)
+    .select(circleColumns)
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as DbCircle;
 };
 
 export const findCircleById = async (circleId: string): Promise<DbCircle | null> => {

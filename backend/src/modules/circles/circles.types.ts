@@ -7,9 +7,9 @@ export const circleResolutionModeSchema = z.enum(["vote", "deadline"]);
 export const createCircleBodySchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(160),
   description: z.string().trim().max(1000).nullable().optional(),
-  stakeAmount: z.number().positive(),
-  deadline: z.string().datetime(),
-  resolutionMode: circleResolutionModeSchema,
+  stakeAmount: z.number().positive().optional(),
+  deadline: z.string().datetime().optional(),
+  resolutionMode: circleResolutionModeSchema.optional(),
   members: z
     .array(
       z.object({
@@ -17,8 +17,8 @@ export const createCircleBodySchema = z.object({
         role: invitedCircleRoleSchema,
       }),
     )
-    .min(1)
-    .max(3),
+    .max(23)
+    .optional(),
 });
 
 export const getCircleParamsSchema = z.object({

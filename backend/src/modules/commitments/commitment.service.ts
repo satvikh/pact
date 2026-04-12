@@ -1,6 +1,8 @@
 import { chainService } from "../chain/chain.service.js";
 import { AppError, badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
 import { findUsersByIds } from "../users/users.repo.js";
+import { findCircleMembersByCircleId } from "../circles/circle-members.repo.js";
+import { findCircleById } from "../circles/circles.repo.js";
 import type { DbUser } from "../users/users.types.js";
 import { findWalletByUserId, findWalletsByUserIds } from "../wallets/wallets.repo.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
@@ -94,6 +96,7 @@ const buildCommitmentDto = (
   usersById: Map<string, UserSummaryDto>,
 ): CommitmentDto => ({
   id: commitment.id,
+  circleId: commitment.circle_id,
   creatorId: commitment.creator_id,
   creator: usersById.get(commitment.creator_id),
   title: commitment.title,
@@ -174,8 +177,45 @@ export const createCommitment = async (
   input: CreateCommitmentBody,
   creatorId: string,
 ): Promise<GetCommitmentResponse> => {
+  const circle = await findCircleById(input.circleId);
+  if (!circle) {
+    throw notFound("Circle not found", { circleId: input.circleId });
+  }
+
+  const circleMembers = await findCircleMembersByCircleId(input.circleId);
+  if (!circleMembers.some((member) => member.user_id === creatorId)) {
+    throw forbidden("Only circle members can create pacts in this circle", {
+      circleId: input.circleId,
+      creatorId,
+    });
+  }
+
+  const circleMemberIds = new Set(circleMembers.map((member) => member.user_id));
+  const validatorIds =
+    input.validatorIds ??
+    circleMembers
+      .filter((member) => member.user_id !== creatorId)
+      .map((member) => member.user_id);
+
+  const outsideCircleValidatorIds = validatorIds.filter(
+    (validatorId) => !circleMemberIds.has(validatorId),
+  );
+  if (outsideCircleValidatorIds.length > 0) {
+    throw forbidden("Pact validators must belong to the circle", {
+      circleId: input.circleId,
+      outsideCircleValidatorIds,
+    });
+  }
+
+  if (validatorIds.length === 0) {
+    throw conflict("Invite at least one other person before creating a pact in this circle", {
+      circleId: input.circleId,
+    });
+  }
+
   const payload: CreateCommitmentInput = {
     ...input,
+    validatorIds,
     creatorId,
   };
 
@@ -203,6 +243,7 @@ export const createCommitment = async (
     if (payload.lockStake) {
       const escrow = await chainService.lockStake({
         commitmentId: commitment.id,
+        circleId: payload.circleId,
         walletAddress: creatorWallet.public_key,
         amount: payload.stakeAmount,
       });
@@ -238,6 +279,7 @@ export const listCommitments = async (
     const created = await listCommitmentRecords({
       creatorId: currentUserId,
       status: filters.status,
+      circleId: filters.circleId,
     });
     for (const commitment of created) {
       commitmentsById.set(commitment.id, commitment);
@@ -246,7 +288,11 @@ export const listCommitments = async (
 
   if (filters.scope === "validator" || filters.scope === "all") {
     const validatorCommitmentIds = await findCommitmentIdsByValidatorId(currentUserId);
-    const validated = await findCommitmentsByIds(validatorCommitmentIds, filters.status);
+    const validated = await findCommitmentsByIds(
+      validatorCommitmentIds,
+      filters.status,
+      filters.circleId,
+    );
     for (const commitment of validated) {
       commitmentsById.set(commitment.id, commitment);
     }

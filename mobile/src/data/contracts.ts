@@ -93,6 +93,7 @@ export type TimelineEventDto = {
 
 export type CommitmentDto = {
   id: string;
+  circleId: string | null;
   creatorId: string;
   creator?: UserSummaryDto;
   title: string;
@@ -128,21 +129,42 @@ export type CurrentUserContext = {
 export type CreateCircleInput = {
   title: string;
   description?: string | null;
-  stakeAmount: number;
-  deadline: string;
-  resolutionMode: CircleResolutionMode;
-  members: Array<{
-    userId: string;
-    role: CircleRole;
-  }>;
+};
+
+export type CircleInviteDto = {
+  inviteCode: string;
+  shareLink: string;
+};
+
+export type InvitePreviewDto = {
+  inviteCode: string;
+  status: "pending" | "accepted";
+  role: "validator" | "member";
+  circle: {
+    id: string;
+    title: string;
+    description: string | null;
+  };
+  inviter: {
+    id: string;
+    name: string;
+  };
+};
+
+export type AcceptInviteDto = {
+  joined: true;
+  circleId: string;
+  role: "validator" | "member";
 };
 
 export type ListCommitmentsFilters = {
   scope?: "creator" | "validator" | "all";
   status?: CommitmentStatus;
+  circleId?: string;
 };
 
 export type CreateCommitmentInput = {
+  circleId: string;
   title: string;
   description?: string | null;
   stakeAmount: number;
@@ -151,7 +173,7 @@ export type CreateCommitmentInput = {
   environment: CommitmentEnvironment;
   deadline: string;
   proofType: ProofType;
-  validatorIds: string[];
+  validatorIds?: string[];
   lockStake: boolean;
 };
 
@@ -165,6 +187,7 @@ export type CastVoteInput = {
 };
 
 export type CreateCommitmentForm = {
+  circleId: string;
   title: string;
   description: string;
   stakeAmount: string;

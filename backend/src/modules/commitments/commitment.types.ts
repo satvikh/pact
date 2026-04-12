@@ -18,6 +18,7 @@ export const proofTypeSchema = z.literal("screenshot");
 export const commitmentListScopeSchema = z.enum(["creator", "validator", "all"]);
 
 export const createCommitmentBodySchema = z.object({
+  circleId: z.string().uuid(),
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(1000).nullable().optional(),
   stakeAmount: z.number().positive().max(env.MAX_DEMO_STAKE_AMOUNT),
@@ -26,13 +27,14 @@ export const createCommitmentBodySchema = z.object({
   environment: environmentSchema.default(env.SOLANA_ENVIRONMENT),
   deadline: z.string().datetime(),
   proofType: proofTypeSchema.default("screenshot"),
-  validatorIds: z.array(z.string().uuid()).min(2).max(3),
+  validatorIds: z.array(z.string().uuid()).min(1).max(23).optional(),
   lockStake: z.boolean().default(true),
 });
 
 export const listCommitmentsQuerySchema = z.object({
   scope: commitmentListScopeSchema.default("all"),
   status: commitmentStatusSchema.optional(),
+  circleId: z.string().uuid().optional(),
 });
 
 export const commitmentIdParamsSchema = z.object({
@@ -40,7 +42,13 @@ export const commitmentIdParamsSchema = z.object({
 });
 
 export const submitProofBodySchema = z.object({
-  imageUrl: z.string().trim().url(),
+  imageUrl: z.string().trim().refine(
+    (value) =>
+      /^https?:\/\//i.test(value) ||
+      /^data:image\//i.test(value) ||
+      /^file:\/\//i.test(value),
+    "Proof must be an http, data image, or file image URL",
+  ),
   note: z.string().trim().max(1000).nullable().optional(),
 });
 
@@ -56,8 +64,9 @@ export type ResolutionRule = z.infer<typeof resolutionRuleSchema>;
 export type ProofType = z.infer<typeof proofTypeSchema>;
 export type CommitmentListScope = z.infer<typeof commitmentListScopeSchema>;
 export type CreateCommitmentBody = z.infer<typeof createCommitmentBodySchema>;
-export type CreateCommitmentInput = CreateCommitmentBody & {
+export type CreateCommitmentInput = Omit<CreateCommitmentBody, "validatorIds"> & {
   creatorId: string;
+  validatorIds: string[];
 };
 export type ListCommitmentsQuery = z.infer<typeof listCommitmentsQuerySchema>;
 export type CommitmentIdParams = z.infer<typeof commitmentIdParamsSchema>;
@@ -66,6 +75,7 @@ export type CastVoteBody = z.infer<typeof castVoteBodySchema>;
 
 export type DbCommitment = {
   id: string;
+  circle_id: string | null;
   creator_id: string;
   title: string;
   description: string | null;
@@ -145,6 +155,7 @@ export type TimelineEventDto = {
 
 export type CommitmentDto = {
   id: string;
+  circleId: string | null;
   creatorId: string;
   creator?: UserSummaryDto;
   title: string;
