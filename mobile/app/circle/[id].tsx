@@ -30,6 +30,14 @@ export default function CircleDetailScreen() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const circle = typeof id === "string" ? circles.find((item) => item.id === id) : undefined;
+  const goBackToCircles = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace("/(tabs)" as any);
+  };
 
   if (!circle) {
     return (
@@ -37,7 +45,7 @@ export default function CircleDetailScreen() {
         style={{ flex: 1, backgroundColor: OB.bg }}
         contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
       >
-        <BackRow label="CIRCLES" onBack={() => router.back()} />
+        <BackRow label="CIRCLES" onBack={goBackToCircles} />
         <NoticeCard title="Circle not found" body="This circle could not be loaded from the current data source." />
       </ScrollView>
     );
@@ -73,7 +81,7 @@ export default function CircleDetailScreen() {
       showsVerticalScrollIndicator={false}
     >
       <FadeUp delay={0}>
-        <BackRow label="CIRCLES" onBack={() => router.back()} />
+        <BackRow label="CIRCLES" onBack={goBackToCircles} />
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>{circle.title}</Text>
         {circle.description ? (
           <Text style={[TYPO.body, { marginBottom: 28 }]}>{circle.description}</Text>

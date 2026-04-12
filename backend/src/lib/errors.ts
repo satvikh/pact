@@ -42,6 +42,9 @@ export const notFound = (message: string, details?: unknown) =>
 export const internal = (message = "Something went wrong", details?: unknown) =>
   new AppError(500, "INTERNAL_SERVER_ERROR", message, details);
 
+export const schemaNotReady = (message: string, details?: unknown) =>
+  new AppError(503, "SCHEMA_NOT_READY", message, details);
+
 export const toErrorResponse = (
   error: unknown,
 ): { statusCode: number; body: ErrorResponse } => {
