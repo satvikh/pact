@@ -14,6 +14,8 @@ import { useAppData } from "../../src/data/provider";
 import { formatCurrency } from "../../src/data/selectors";
 
 const pad = (value: number) => String(value).padStart(2, "0");
+const hourOptions = Array.from({ length: 24 }, (_, index) => pad(index));
+const minuteOptions = ["00", "15", "30", "45"];
 
 const toDateKey = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -36,7 +38,9 @@ export default function CreateScreen() {
   const [description, setDescription] = useState("");
   const [stakeAmount, setStakeAmount] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
-  const [deadlineTime, setDeadlineTime] = useState("");
+  const [selectedHour, setSelectedHour] = useState<string | null>(null);
+  const [selectedMinute, setSelectedMinute] = useState<string | null>(null);
+  const [openTimeDropdown, setOpenTimeDropdown] = useState<null | "hour" | "minute">(null);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -53,6 +57,10 @@ export default function CreateScreen() {
   const numericStake = Number(stakeAmount);
   const stakeValid =
     stakeAmount.length > 0 && Number.isFinite(numericStake) && numericStake > 0;
+  const deadlineTime =
+    selectedHour !== null && selectedMinute !== null
+      ? `${selectedHour}:${selectedMinute}`
+      : "";
   const deadline = parseLocalDeadline(selectedDate, deadlineTime);
   const deadlineValid = Boolean(deadline && deadline.getTime() > Date.now());
   const calendarDays = useMemo(() => {
@@ -440,12 +448,232 @@ export default function CreateScreen() {
               </View>
             </View>
             <View style={{ marginTop: 12 }}>
-              <InputField
-                value={deadlineTime}
-                onChangeText={setDeadlineTime}
-                placeholder="Time (HH:MM)"
-                keyboardType="default"
-              />
+              <View
+                style={{
+                  backgroundColor: OB.surfaceLift,
+                  borderWidth: 1,
+                  borderColor: OB.borderBright,
+                  borderRadius: 14,
+                  padding: 14,
+                  gap: 14,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Text style={[TYPO.h3, { color: OB.textPrimary }]}>Time</Text>
+                  <Text
+                    style={[
+                      TYPO.small,
+                      {
+                        color:
+                          selectedHour !== null && selectedMinute !== null
+                            ? OB.accent
+                            : OB.textMuted,
+                        letterSpacing: 1.5,
+                      },
+                    ]}
+                  >
+                    {deadlineTime || "HH:MM"}
+                  </Text>
+                </View>
+
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1, gap: 10 }}>
+                    <Text style={[TYPO.small, { color: OB.textMuted, letterSpacing: 1.5 }]}>
+                      HOUR
+                    </Text>
+                    <BouncyPressable
+                      onPress={() =>
+                        setOpenTimeDropdown((current) =>
+                          current === "hour" ? null : "hour"
+                        )
+                      }
+                    >
+                      <View
+                        style={{
+                          minHeight: 54,
+                          borderRadius: 10,
+                          backgroundColor:
+                            openTimeDropdown === "hour" ? OB.surfaceHover : OB.surface,
+                          borderWidth: 1,
+                          borderColor:
+                            openTimeDropdown === "hour" ? OB.borderBright : OB.border,
+                          paddingHorizontal: 16,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: FONT_MONO,
+                            fontSize: 16,
+                            fontWeight: "700",
+                            color: selectedHour ? OB.textPrimary : OB.textMuted,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {selectedHour ?? "HH"}
+                        </Text>
+                        <Text style={[TYPO.small, { color: OB.textMuted }]}>
+                          {openTimeDropdown === "hour" ? "−" : "▾"}
+                        </Text>
+                      </View>
+                    </BouncyPressable>
+                    {openTimeDropdown === "hour" ? (
+                      <View
+                        style={{
+                          backgroundColor: OB.surface,
+                          borderWidth: 1,
+                          borderColor: OB.borderBright,
+                          borderRadius: 10,
+                          padding: 6,
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        {hourOptions.map((hour) => {
+                          const isSelected = selectedHour === hour;
+                          return (
+                            <View key={hour} style={{ width: `${100 / 4}%` as any, padding: 4 }}>
+                              <BouncyPressable
+                                onPress={() => {
+                                  setSelectedHour(hour);
+                                  setOpenTimeDropdown(null);
+                                }}
+                              >
+                                <View
+                                  style={{
+                                    height: 40,
+                                    borderRadius: 8,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    backgroundColor: isSelected ? OB.accent : OB.surfaceLift,
+                                    borderWidth: 1,
+                                    borderColor: isSelected ? OB.accent : OB.border,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontFamily: FONT_MONO,
+                                      fontSize: 13,
+                                      fontWeight: "700",
+                                      color: isSelected ? "#000000" : OB.textSecondary,
+                                      fontVariant: ["tabular-nums"],
+                                    }}
+                                  >
+                                    {hour}
+                                  </Text>
+                                </View>
+                              </BouncyPressable>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={{ flex: 1, gap: 10 }}>
+                    <Text style={[TYPO.small, { color: OB.textMuted, letterSpacing: 1.5 }]}>
+                      MINUTES
+                    </Text>
+                    <BouncyPressable
+                      onPress={() =>
+                        setOpenTimeDropdown((current) =>
+                          current === "minute" ? null : "minute"
+                        )
+                      }
+                    >
+                      <View
+                        style={{
+                          minHeight: 54,
+                          borderRadius: 10,
+                          backgroundColor:
+                            openTimeDropdown === "minute" ? OB.surfaceHover : OB.surface,
+                          borderWidth: 1,
+                          borderColor:
+                            openTimeDropdown === "minute" ? OB.borderBright : OB.border,
+                          paddingHorizontal: 16,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: FONT_MONO,
+                            fontSize: 16,
+                            fontWeight: "700",
+                            color: selectedMinute ? OB.textPrimary : OB.textMuted,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {selectedMinute ?? "MM"}
+                        </Text>
+                        <Text style={[TYPO.small, { color: OB.textMuted }]}>
+                          {openTimeDropdown === "minute" ? "−" : "▾"}
+                        </Text>
+                      </View>
+                    </BouncyPressable>
+                    {openTimeDropdown === "minute" ? (
+                      <View
+                        style={{
+                          backgroundColor: OB.surface,
+                          borderWidth: 1,
+                          borderColor: OB.borderBright,
+                          borderRadius: 10,
+                          padding: 6,
+                          flexDirection: "row",
+                          gap: 0,
+                        }}
+                      >
+                        {minuteOptions.map((minute) => {
+                          const isSelected = selectedMinute === minute;
+                          return (
+                            <View key={minute} style={{ flex: 1, padding: 4 }}>
+                              <BouncyPressable
+                                onPress={() => {
+                                  setSelectedMinute(minute);
+                                  setOpenTimeDropdown(null);
+                                }}
+                              >
+                                <View
+                                  style={{
+                                    height: 40,
+                                    borderRadius: 8,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    backgroundColor: isSelected ? OB.accent : OB.surfaceLift,
+                                    borderWidth: 1,
+                                    borderColor: isSelected ? OB.accent : OB.border,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontFamily: FONT_MONO,
+                                      fontSize: 13,
+                                      fontWeight: "700",
+                                      color: isSelected ? "#000000" : OB.textSecondary,
+                                      fontVariant: ["tabular-nums"],
+                                    }}
+                                  >
+                                    {minute}
+                                  </Text>
+                                </View>
+                              </BouncyPressable>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              </View>
               {deadlineTime.length > 0 && !deadlineValid ? (
                 <Text style={[TYPO.small, { color: OB.danger, marginTop: 8 }]}>
                   Choose a future date and time

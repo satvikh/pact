@@ -212,12 +212,24 @@ export const createCommitment = async (
   input: CreateCommitmentBody,
   creatorId: string,
 ): Promise<GetCommitmentResponse> => {
-  let circle = await findCircleById(input.circleId);
+  const chainConfig = chainService.getConfig();
+  const circle = await findCircleById(input.circleId);
   if (!circle) {
     throw notFound("Circle not found", { circleId: input.circleId });
   }
 
-  circle = await ensureCircleReadyForCommitments(circle);
+  if (
+    chainConfig.escrowMode === "spl_token" &&
+    circle.chain_sync_status !== "synced" ||
+    (chainConfig.escrowMode === "spl_token" &&
+      (!circle.onchain_circle_address || !circle.onchain_vault_address))
+  ) {
+    throw conflict("Circle wallet is not ready for pacts yet", {
+      circleId: input.circleId,
+      chainSyncStatus: circle.chain_sync_status,
+      chainSyncError: circle.chain_sync_error,
+    });
+  }
 
   const circleMembers = await findCircleMembersByCircleId(input.circleId);
   if (!circleMembers.some((member) => member.user_id === creatorId)) {
@@ -258,7 +270,6 @@ export const createCommitment = async (
 
   assertCanCreateCommitment(payload);
 
-  const chainConfig = chainService.getConfig();
   if (payload.environment !== chainConfig.environment) {
     throw badRequest("Commitment environment must match configured demo environment", {
       configured: chainConfig.environment,
@@ -398,22 +409,17 @@ export const uploadProofImage = async (
   });
 };
 
-const applyResolution = async (
+/** Best-effort on-chain / demo escrow; must not block lifecycle status updates. */
+const settleEscrowForOutcome = async (
   commitment: DbCommitment,
-  votes: DbVote[],
-  validatorCount: number,
-): Promise<DbCommitment> => {
-  if (commitment.status === "won" || commitment.status === "lost") {
-    return commitment;
+  outcome: "won" | "lost",
+): Promise<void> => {
+  if (!commitment.escrow_reference) {
+    return;
   }
 
-  const result = computeResolution(votes, validatorCount);
-  if (!result.resolved || !result.status) {
-    return commitment;
-  }
-
-  if (commitment.escrow_reference) {
-    if (result.status === "won") {
+  try {
+    if (outcome === "won") {
       await chainService.releaseStake({
         commitmentId: commitment.id,
         escrowReference: commitment.escrow_reference,
@@ -424,9 +430,33 @@ const applyResolution = async (
         escrowReference: commitment.escrow_reference,
       });
     }
+  } catch (error) {
+    console.error("[commitments] escrow settlement failed", {
+      commitmentId: commitment.id,
+      outcome,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+
+const applyResolution = async (
+  commitment: DbCommitment,
+  votes: DbVote[],
+  validatorCount: number,
+): Promise<DbCommitment> => {
+  if (commitment.status === "won" || commitment.status === "lost") {
+    await settleEscrowForOutcome(commitment, commitment.status);
+    return commitment;
   }
 
-  return updateCommitmentRecord(commitment.id, { status: result.status });
+  const result = computeResolution(votes, validatorCount);
+  if (!result.resolved || !result.status) {
+    return commitment;
+  }
+
+  const updated = await updateCommitmentRecord(commitment.id, { status: result.status });
+  await settleEscrowForOutcome(updated, result.status);
+  return updated;
 };
 
 export const castVote = async (

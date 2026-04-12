@@ -43,7 +43,7 @@ export default function VoteScreen() {
   }
 
   const canVote = canVoteOnCommitment(commitment, currentUser.id);
-  const status = getCommitmentStatusPresentation(commitment.status);
+  const status = getCommitmentStatusPresentation(commitment);
 
   const handleVote = async (decision: "approve" | "reject") => {
     setError(null);

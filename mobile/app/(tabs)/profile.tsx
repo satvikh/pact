@@ -16,6 +16,8 @@ import {
   formatCurrency,
   formatSolBalance,
   formatWalletAddress,
+  formatNotificationTime,
+  getNotifications,
   getProfileStats,
 } from "../../src/data/selectors";
 import { OB, TYPO, FONT_MONO } from "../../src/theme/obsidian";
@@ -28,6 +30,7 @@ export default function SettingsScreen() {
     createCircle,
     acceptInvite,
     currentUser,
+    people,
     wallet,
   } = useAppData();
   const { logout } = usePactAuth();
@@ -105,6 +108,7 @@ export default function SettingsScreen() {
   }
 
   const stats = getProfileStats(commitments, currentUser.id);
+  const notifications = getNotifications(commitments, circles, people, currentUser.id);
   const walletUsdValue =
     wallet?.solUsdValue !== null && wallet?.solUsdValue !== undefined
       ? formatCurrency(wallet.solUsdValue)
@@ -259,6 +263,60 @@ export default function SettingsScreen() {
               label="STAKED"
             />
           </View>
+        </View>
+      </FadeUp>
+
+      <FadeUp delay={110}>
+        <SectionLabel label="NOTIFICATIONS" />
+        <View style={{ gap: 10 }}>
+          {notifications.length > 0 ? (
+            notifications.slice(0, 10).map((notification) => {
+              const accentColor =
+                notification.emphasis === "danger"
+                  ? OB.danger
+                  : notification.emphasis === "warning"
+                    ? OB.warning
+                    : notification.emphasis === "accent"
+                      ? OB.accent
+                      : OB.textMuted;
+
+              return (
+                <View
+                  key={notification.id}
+                  style={{
+                    backgroundColor: OB.surfaceLift,
+                    borderWidth: 1,
+                    borderColor: OB.borderBright,
+                    borderRadius: 12,
+                    padding: 18,
+                    borderLeftWidth: 3,
+                    borderLeftColor: accentColor,
+                    gap: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 16,
+                    }}
+                  >
+                    <Text style={[TYPO.h3, { flex: 1 }]}>{notification.title}</Text>
+                    <Text style={[TYPO.small, { color: OB.textMuted }]}>
+                      {formatNotificationTime(notification.at)}
+                    </Text>
+                  </View>
+                  <Text style={TYPO.body}>{notification.body}</Text>
+                </View>
+              );
+            })
+          ) : (
+            <NoticeCard
+              title="No updates yet"
+              body="New pact events, proof requests, vote prompts, and circle activity will land here."
+            />
+          )}
         </View>
       </FadeUp>
 
