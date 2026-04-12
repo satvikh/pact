@@ -4,11 +4,44 @@ import { StatusBar } from "expo-status-bar";
 import { Auth0Provider } from "react-native-auth0";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { AuthGate } from "../src/auth/AuthGate";
 import { authConfig } from "../src/auth/config";
-import { PactAuthProvider } from "../src/auth/PactAuthProvider";
+import { PactAuthProvider, usePactAuth } from "../src/auth/PactAuthProvider";
 import { AppDataProvider } from "../src/data/provider";
 import { OB } from "../src/theme/obsidian";
+
+function AppNavigator() {
+  const { isLoading, isSignedIn } = usePactAuth();
+
+  if (!isLoading && !isSignedIn) {
+    return (
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: OB.bg },
+          animation: "fade",
+        }}
+      >
+        <Stack.Screen name="login" options={{ headerShown: false }} />
+      </Stack>
+    );
+  }
+
+  return (
+    <AppDataProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: OB.bg },
+          animation: "slide_from_right",
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="pact/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ headerShown: false }} />
+      </Stack>
+    </AppDataProvider>
+  );
+}
 
 export default function RootLayout() {
   return (
@@ -19,20 +52,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <PactAuthProvider>
           <StatusBar style="light" />
-          <AuthGate>
-            <AppDataProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: OB.bg },
-                  animation: "slide_from_right",
-                }}
-              >
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="pact/[id]" options={{ headerShown: false }} />
-              </Stack>
-            </AppDataProvider>
-          </AuthGate>
+          <AppNavigator />
         </PactAuthProvider>
       </SafeAreaProvider>
     </Auth0Provider>

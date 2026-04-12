@@ -4,12 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { OB, TYPO } from "../theme/obsidian";
 import { usePactAuth } from "./PactAuthProvider";
 
-export const AuthGate = ({
-  children,
-}: {
-  children: React.ReactNode;
-}) => {
-  const { currentUser, error, isConfigured, isLoading, isSignedIn, login } = usePactAuth();
+export const AuthScreen = () => {
+  const { currentUser, error, isConfigured, isLoading, login } = usePactAuth();
 
   if (isLoading) {
     return (
@@ -26,10 +22,6 @@ export const AuthGate = ({
         <Text style={TYPO.body}>Restoring your session…</Text>
       </View>
     );
-  }
-
-  if (isSignedIn) {
-    return <>{children}</>;
   }
 
   return (
@@ -56,8 +48,8 @@ export const AuthGate = ({
         <Text style={[TYPO.label, { color: OB.accent, marginBottom: 12 }]}>AUTH0 SIGN-IN</Text>
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Log in to open your Pact account</Text>
         <Text style={[TYPO.body, { marginBottom: 28 }]}>
-          Auth0 now handles sign-in and sessions. Once you’re authenticated, the app loads
-          your Pact profile and wallet from the backend.
+          Auth0 handles sign-in and sessions. Once you’re authenticated, Pact loads your
+          profile and wallet from the backend.
         </Text>
 
         <View
@@ -68,21 +60,20 @@ export const AuthGate = ({
             borderRadius: 14,
             padding: 16,
             marginBottom: 20,
+            gap: 10,
           }}
         >
-          <Text style={[TYPO.label, { marginBottom: 10 }]}>CURRENT STATUS</Text>
+          <Text style={[TYPO.label, { marginBottom: 2 }]}>CURRENT STATUS</Text>
           <Text style={TYPO.body}>
             {isConfigured
               ? "Ready to authenticate with Auth0."
-              : "Missing Auth0 or API env vars. Add the values from mobile/.env.example before signing in."}
+              : "Missing Auth0 or API env vars. Add the values in mobile/.env before signing in."}
           </Text>
           {currentUser ? (
-            <Text style={[TYPO.body, { marginTop: 10 }]}>
-              Signed in as {currentUser.user.email}
-            </Text>
+            <Text style={TYPO.body}>Signed in as {currentUser.user.email}</Text>
           ) : null}
           {error ? (
-            <Text style={[TYPO.body, { color: OB.warning, marginTop: 10 }]}>{error}</Text>
+            <Text style={[TYPO.body, { color: OB.warning }]}>{error}</Text>
           ) : null}
         </View>
 
