@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, View, Text, ScrollView } from "react-native";
+import { Image, Platform, View, Text, ScrollView } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -15,6 +15,41 @@ import {
 } from "../../../src/components/ui/primitives";
 import { useAppData } from "../../../src/data/provider";
 import { canSubmitProof, formatCurrency } from "../../../src/data/selectors";
+
+const assetToDataUrl = async (asset: ImagePicker.ImagePickerAsset): Promise<string> => {
+  const mimeType = asset.mimeType ?? "image/jpeg";
+
+  if (asset.base64) {
+    return `data:${mimeType};base64,${asset.base64}`;
+  }
+
+  if (Platform.OS === "web") {
+    const response = await fetch(asset.uri);
+    const blob = await response.blob();
+
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") {
+          resolve(reader.result);
+          return;
+        }
+
+        reject(new Error("Could not read the selected image"));
+      };
+      reader.onerror = () => {
+        reject(reader.error ?? new Error("Could not read the selected image"));
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  const base64 = await FileSystem.readAsStringAsync(asset.uri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+
+  return `data:${mimeType};base64,${base64}`;
+};
 
 export default function ProofScreen() {
   const router = useRouter();
@@ -57,6 +92,7 @@ export default function ProofScreen() {
       mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.82,
+      base64: true,
     });
 
     if (result.canceled || !result.assets[0]) {
@@ -64,12 +100,9 @@ export default function ProofScreen() {
     }
 
     const asset = result.assets[0];
-    const base64 = await FileSystem.readAsStringAsync(asset.uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    const mimeType = asset.mimeType ?? "image/jpeg";
+    const dataUrl = await assetToDataUrl(asset);
 
-    setSelectedDataUrl(`data:${mimeType};base64,${base64}`);
+    setSelectedDataUrl(dataUrl);
     setPreviewUri(asset.uri);
     setImageUrl("");
   };
