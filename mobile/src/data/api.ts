@@ -17,6 +17,10 @@ type BootstrapResponse = {
   wallet: WalletDto;
 };
 
+type ListUsersResponse = {
+  users: UserDto[];
+};
+
 const fetchJson = async <T>(
   getAccessToken: () => Promise<string>,
   path: string,
@@ -46,10 +50,13 @@ export const createApiAdapter = (
   return {
     session: {
       async getCurrentUserContext(): Promise<CurrentUserContext> {
-        const bootstrap = await fetchJson<BootstrapResponse>(getAccessToken, "/auth/me");
+        const [bootstrap, usersResponse] = await Promise.all([
+          fetchJson<BootstrapResponse>(getAccessToken, "/auth/me"),
+          fetchJson<ListUsersResponse>(getAccessToken, "/users"),
+        ]);
         return {
           currentUser: bootstrap.user,
-          people: [bootstrap.user],
+          people: usersResponse.users,
         };
       },
     },

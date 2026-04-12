@@ -2,6 +2,7 @@ import { conflict } from "../../lib/errors.js";
 import { chainService } from "../chain/chain.service.js";
 import { createUser, findUserByAuth0Sub, findUserByEmail, attachAuth0SubToUser } from "../users/users.repo.js";
 import type { DbUser, UserDto, WalletDto } from "../users/users.types.js";
+import { toUserDto } from "../users/users.service.js";
 import { findWalletByUserId } from "../wallets/wallets.repo.js";
 import { createWalletForUser } from "../wallets/wallets.service.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
@@ -16,14 +17,6 @@ type ResolverDependencies = {
   createWalletForUser: typeof createWalletForUser;
   getUserTokenBalance: typeof chainService.getUserTokenBalance;
 };
-
-const toUserDto = (user: DbUser): UserDto => ({
-  id: user.id,
-  name: user.name,
-  email: user.email,
-  avatarUrl: user.avatar_url,
-  createdAt: user.created_at,
-});
 
 const toWalletDto = async (
   wallet: DbWallet,
