@@ -1,0 +1,222 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+
+import { createApiAdapter } from "./api";
+import { dataSourceMode, mobileContractDefaults } from "./config";
+import type {
+  CircleDto,
+  CommitmentDto,
+  CreateCommitmentForm,
+  CurrentUserContext,
+  UserDto,
+  WalletDto,
+} from "./contracts";
+import type { DataSourceAdapter } from "./gateways";
+import { createMockAdapter } from "./mock";
+
+type AppDataContextValue = {
+  isLoading: boolean;
+  error: string | null;
+  mode: "mock" | "api";
+  currentUser: UserDto | null;
+  people: UserDto[];
+  wallet: WalletDto | null;
+  circles: CircleDto[];
+  commitments: CommitmentDto[];
+  refresh: () => Promise<void>;
+  getCommitment: (commitmentId: string) => CommitmentDto | undefined;
+  createCommitment: (form: CreateCommitmentForm) => Promise<CommitmentDto>;
+  submitProof: (commitmentId: string, imageUrl: string, note: string) => Promise<CommitmentDto>;
+  castVote: (
+    commitmentId: string,
+    validatorId: string,
+    decision: "approve" | "reject",
+  ) => Promise<CommitmentDto>;
+  resolveCommitment: (commitmentId: string) => Promise<CommitmentDto>;
+};
+
+const adapter: DataSourceAdapter =
+  dataSourceMode === "api" ? createApiAdapter() : createMockAdapter();
+
+const AppDataContext = createContext<AppDataContextValue | null>(null);
+
+const sortCommitments = (commitments: CommitmentDto[]): CommitmentDto[] =>
+  [...commitments].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+
+const mergePeople = (
+  session: CurrentUserContext,
+  commitments: CommitmentDto[],
+): UserDto[] => {
+  const people = new Map<string, UserDto>();
+
+  for (const person of session.people) {
+    people.set(person.id, person);
+  }
+
+  for (const commitment of commitments) {
+    if (commitment.creator) {
+      const existing = people.get(commitment.creator.id);
+      people.set(commitment.creator.id, {
+        id: commitment.creator.id,
+        name: commitment.creator.name,
+        email: existing?.email ?? `${commitment.creator.id}@placeholder.local`,
+        avatarUrl: commitment.creator.avatarUrl,
+        createdAt: commitment.creator.createdAt,
+      });
+    }
+
+    for (const validator of commitment.validators) {
+      if (!validator.user) {
+        continue;
+      }
+
+      const existing = people.get(validator.user.id);
+      people.set(validator.user.id, {
+        id: validator.user.id,
+        name: validator.user.name,
+        email: existing?.email ?? `${validator.user.id}@placeholder.local`,
+        avatarUrl: validator.user.avatarUrl,
+        createdAt: validator.user.createdAt,
+      });
+    }
+  }
+
+  return [...people.values()];
+};
+
+export function AppDataProvider({ children }: { children: React.ReactNode }) {
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserDto | null>(null);
+  const [people, setPeople] = useState<UserDto[]>([]);
+  const [wallet, setWallet] = useState<WalletDto | null>(null);
+  const [circles, setCircles] = useState<CircleDto[]>([]);
+  const [commitments, setCommitments] = useState<CommitmentDto[]>([]);
+
+  const loadState = async (): Promise<void> => {
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const session = await adapter.session.getCurrentUserContext();
+      const [walletResponse, circlesResponse, createdCommitments, validatorCommitments] =
+        await Promise.all([
+          adapter.wallet.getWallet(session.currentUser.id),
+          adapter.circles.listCircles(session.currentUser.id),
+          adapter.commitments.listCommitments({ creatorId: session.currentUser.id }),
+          adapter.commitments.listCommitments({ validatorId: session.currentUser.id }),
+        ]);
+
+      const uniqueCommitments = new Map<string, CommitmentDto>();
+      for (const commitment of [...createdCommitments, ...validatorCommitments]) {
+        uniqueCommitments.set(commitment.id, commitment);
+      }
+
+      const commitmentList = sortCommitments([...uniqueCommitments.values()]);
+      setCurrentUser(session.currentUser);
+      setPeople(mergePeople(session, commitmentList));
+      setWallet(walletResponse);
+      setCircles(circlesResponse);
+      setCommitments(commitmentList);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load app data");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadState();
+  }, []);
+
+  const ensureCurrentUser = (): UserDto => {
+    if (!currentUser) {
+      throw new Error("Current user not loaded");
+    }
+    return currentUser;
+  };
+
+  const createCommitment = async (form: CreateCommitmentForm): Promise<CommitmentDto> => {
+    const user = ensureCurrentUser();
+    const created = await adapter.commitments.createCommitment({
+      creatorId: user.id,
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      stakeAmount: Number(form.stakeAmount),
+      tokenSymbol: mobileContractDefaults.tokenSymbol,
+      tokenMintAddress: mobileContractDefaults.tokenMintAddress,
+      environment: mobileContractDefaults.environment,
+      deadline: new Date(
+        Date.now() + form.deadlineDays * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+      proofType: "screenshot",
+      validatorIds: form.validatorIds,
+      lockStake: true,
+    });
+    await loadState();
+    return created;
+  };
+
+  const submitProof = async (
+    commitmentId: string,
+    imageUrl: string,
+    note: string,
+  ): Promise<CommitmentDto> => {
+    const updated = await adapter.commitments.submitProof(commitmentId, {
+      imageUrl,
+      note: note.trim() || null,
+    });
+    await loadState();
+    return updated;
+  };
+
+  const castVote = async (
+    commitmentId: string,
+    validatorId: string,
+    decision: "approve" | "reject",
+  ): Promise<CommitmentDto> => {
+    const updated = await adapter.commitments.castVote(commitmentId, {
+      validatorId,
+      decision,
+    });
+    await loadState();
+    return updated;
+  };
+
+  const resolveCommitment = async (commitmentId: string): Promise<CommitmentDto> => {
+    const updated = await adapter.commitments.resolveCommitment(commitmentId);
+    await loadState();
+    return updated;
+  };
+
+  return (
+    <AppDataContext.Provider
+      value={{
+        isLoading,
+        error,
+        mode: dataSourceMode,
+        currentUser,
+        people,
+        wallet,
+        circles,
+        commitments,
+        refresh: loadState,
+        getCommitment: (commitmentId) =>
+          commitments.find((commitment) => commitment.id === commitmentId),
+        createCommitment,
+        submitProof,
+        castVote,
+        resolveCommitment,
+      }}
+    >
+      {children}
+    </AppDataContext.Provider>
+  );
+}
+
+export const useAppData = (): AppDataContextValue => {
+  const context = useContext(AppDataContext);
+  if (!context) {
+    throw new Error("useAppData must be used within AppDataProvider");
+  }
+  return context;
+};

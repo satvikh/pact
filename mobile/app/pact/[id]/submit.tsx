@@ -1,54 +1,109 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, Text, ScrollView } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { OB, TYPO } from "../../../src/theme/obsidian";
-import { FadeUp, BackRow, BouncyPressable, FieldLabel, RuleBox, CTA } from "../../../src/components/ui/primitives";
+import {
+  BackRow,
+  CTA,
+  FadeUp,
+  FieldLabel,
+  InputField,
+  NoticeCard,
+  RuleBox,
+} from "../../../src/components/ui/primitives";
+import { useAppData } from "../../../src/data/provider";
+import { canSubmitProof, formatCurrency } from "../../../src/data/selectors";
 
 export default function ProofScreen() {
   const router = useRouter();
+  const { id } = useLocalSearchParams();
+  const { currentUser, getCommitment, submitProof } = useAppData();
+  const commitment = typeof id === "string" ? getCommitment(id) : undefined;
+  const [imageUrl, setImageUrl] = useState(
+    "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80",
+  );
+  const [note, setNote] = useState(
+    "Shipped the core screens, wired the provider, and verified the state transitions.",
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!commitment || !currentUser) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: OB.bg }}
+        contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+      >
+        <BackRow label="BACK" onBack={() => router.back()} />
+        <NoticeCard title="Commitment unavailable" body="This proof flow is only available for loaded commitments." />
+      </ScrollView>
+    );
+  }
+
+  const allowed = canSubmitProof(commitment, currentUser.id);
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (!imageUrl.trim().startsWith("http")) {
+      setError("Proof needs a valid image URL for now.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await submitProof(commitment.id, imageUrl.trim(), note);
+      router.replace(`/pact/${commitment.id}`);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Could not submit proof");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
       <FadeUp delay={0}>
         <BackRow label="BACK" onBack={() => router.back()} />
         <Text style={[TYPO.h1, { marginBottom: 12 }]}>Submit Proof</Text>
-        <Text style={[TYPO.body, { marginBottom: 40 }]}>30min workout streak · $20 at stake</Text>
+        <Text style={[TYPO.body, { marginBottom: 40 }]}>{commitment.title} · {formatCurrency(commitment.stakeAmount)} at stake</Text>
       </FadeUp>
 
       <FadeUp delay={100}>
-        <BouncyPressable>
-          <View style={{
-            borderWidth: 1.5, borderColor: OB.accentGlow, borderRadius: 16,
-            borderStyle: "dashed", padding: 48, alignItems: "center", marginBottom: 32,
-            backgroundColor: OB.accentDim,
-          }}>
-            {/* Geometric Crosshair Icon */}
-            <View style={{ width: 32, height: 32, position: "relative", marginBottom: 20 }}>
-              <View style={{ position: "absolute", left: 15, top: 0, bottom: 0, width: 2, backgroundColor: OB.accent, opacity: 0.8 }} />
-              <View style={{ position: "absolute", top: 15, left: 0, right: 0, height: 2, backgroundColor: OB.accent, opacity: 0.8 }} />
-            </View>
-            <Text style={[TYPO.h3, { marginBottom: 8 }]}>Upload Evidence</Text>
-            <Text style={TYPO.small}>TAP TO SELECT FROM CAMERA ROLL</Text>
-          </View>
-        </BouncyPressable>
+        <FieldLabel text="EVIDENCE IMAGE URL" />
+        <InputField
+          value={imageUrl}
+          onChangeText={setImageUrl}
+          placeholder="https://..."
+          keyboardType="url"
+        />
       </FadeUp>
 
       <FadeUp delay={200}>
         <FieldLabel text="FIELD NOTES (OPTIONAL)" />
-        <View style={{
-          backgroundColor: OB.surface, borderWidth: 1, borderColor: OB.borderBright,
-          borderRadius: 8, padding: 20, marginBottom: 32, minHeight: 120,
-        }}>
-          <Text style={TYPO.body}>
-            "35 minutes on the treadmill at Gold's Gym. Heart rate monitor confirmed 148 avg BPM throughout..."
-          </Text>
-        </View>
+        <InputField
+          value={note}
+          onChangeText={setNote}
+          placeholder="What should validators know?"
+          multiline
+        />
       </FadeUp>
 
       <FadeUp delay={300}>
-        <RuleBox text="Notifying: Sarah K, Ryan M" icon="//" />
+        <RuleBox
+          text={
+            allowed
+              ? `Submitting this will move the commitment into voting and notify ${commitment.validators.length} validators.`
+              : "Proof can only be submitted while the commitment is awaiting proof."
+          }
+          icon="//"
+        />
+        {error ? (
+          <View style={{ marginTop: 16 }}>
+            <NoticeCard title="Could not submit proof" body={error} />
+          </View>
+        ) : null}
         <View style={{ marginTop: 40 }}>
-          <CTA label="SUBMIT FOR REVIEW" onPress={() => router.back()} />
+          <CTA label="SUBMIT FOR REVIEW" onPress={handleSubmit} disabled={!allowed || isSubmitting} />
           <Text style={[TYPO.small, { textAlign: "center", marginTop: 20 }]}>VALIDATORS WILL BE NOTIFIED IMMEDIATELY</Text>
         </View>
       </FadeUp>

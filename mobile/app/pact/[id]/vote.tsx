@@ -1,12 +1,54 @@
-import React from "react";
-import { View, Text, ScrollView } from "react-native";
-import { useRouter } from "expo-router";
+import React, { useState } from "react";
+import { View, Text, ScrollView, Image } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { OB, TYPO } from "../../../src/theme/obsidian";
-import { FadeUp, BackRow, Pill, RuleBox, CTA } from "../../../src/components/ui/primitives";
+import { BackRow, CTA, FadeUp, NoticeCard, Pill } from "../../../src/components/ui/primitives";
 import { ValidatorItem } from "../../../src/components/pact/ValidatorItem";
+import { useAppData } from "../../../src/data/provider";
+import {
+  canVoteOnCommitment,
+  countApprovals,
+  formatCurrency,
+  getCommitmentStatusPresentation,
+  getUserName,
+  getValidatorStatus,
+} from "../../../src/data/selectors";
 
 export default function VoteScreen() {
   const router = useRouter();
+  const { id } = useLocalSearchParams();
+  const { castVote, currentUser, getCommitment } = useAppData();
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const commitment = typeof id === "string" ? getCommitment(id) : undefined;
+
+  if (!commitment || !currentUser) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: OB.bg }}
+        contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }}
+      >
+        <BackRow label="BACK" onBack={() => router.back()} />
+        <NoticeCard title="Voting unavailable" body="This commitment is not loaded in the current app state." />
+      </ScrollView>
+    );
+  }
+
+  const canVote = canVoteOnCommitment(commitment, currentUser.id);
+  const status = getCommitmentStatusPresentation(commitment.status);
+
+  const handleVote = async (decision: "approve" | "reject") => {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await castVote(commitment.id, currentUser.id, decision);
+      router.replace(`/pact/${commitment.id}`);
+    } catch (voteError) {
+      setError(voteError instanceof Error ? voteError.message : "Could not record vote");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
@@ -14,32 +56,34 @@ export default function VoteScreen() {
         <BackRow label="BACK" onBack={() => router.back()} />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <Text style={TYPO.h1}>Review Proof</Text>
-          <Pill label="VOTING OPEN" variant="amber" />
+          <Pill label={status.label} variant={status.variant} />
         </View>
-        <Text style={[TYPO.body, { marginBottom: 32 }]}>Alex Chen submitted · 2h ago</Text>
+        <Text style={[TYPO.body, { marginBottom: 32 }]}>
+          {getUserName(commitment.creator)} submitted proof · {formatCurrency(commitment.stakeAmount)} at stake
+        </Text>
       </FadeUp>
 
       <FadeUp delay={100}>
-        <View style={{
-          height: 220, borderRadius: 12, marginBottom: 20,
-          borderWidth: 1, borderColor: OB.borderBright,
-          alignItems: "center", justifyContent: "center",
-          backgroundColor: OB.surfaceHover, position: "relative", overflow: "hidden"
-        }}>
-          {/* Generative Tech Wireframe Overlay */}
-          <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: 0.15, flexDirection: "row", flexWrap: "wrap" }}>
-            {Array.from({ length: 40 }).map((_, i) => (
-              <View key={i} style={{ width: "10%", height: "25%", borderWidth: 0.5, borderColor: OB.textPrimary }} />
-            ))}
-          </View>
-          <Text style={[TYPO.label, { color: OB.textSecondary, letterSpacing: 3 }]}>[ ATTACHMENT_DATA ]</Text>
-        </View>
+        {commitment.proof ? (
+          <Image
+            source={{ uri: commitment.proof.imageUrl }}
+            style={{
+              height: 220,
+              borderRadius: 12,
+              marginBottom: 20,
+              borderWidth: 1,
+              borderColor: OB.borderBright,
+            }}
+          />
+        ) : (
+          <NoticeCard title="No proof yet" body="This screen becomes actionable only after proof has been submitted." />
+        )}
       </FadeUp>
 
       <FadeUp delay={150}>
         <View style={{ backgroundColor: OB.surface, padding: 20, borderRadius: 8, borderWidth: 1, borderColor: OB.borderBright, marginBottom: 32 }}>
           <Text style={[TYPO.body, { fontStyle: "italic", color: OB.textPrimary }]}>
-            "Shipped the auth flow and dashboard. Pushed to staging at 11:47pm. PR #42 merged."
+            {commitment.proof?.note ?? "No validator note was provided."}
           </Text>
         </View>
       </FadeUp>
@@ -51,22 +95,33 @@ export default function VoteScreen() {
           borderRadius: 8, paddingHorizontal: 20, paddingVertical: 18, marginBottom: 32,
         }}>
           <Text style={TYPO.label}>CONSENSUS</Text>
-          <Text style={[TYPO.dataMd, { color: OB.accent }]}>1 / 3 APPROVED</Text>
+          <Text style={[TYPO.dataMd, { color: OB.accent }]}>{countApprovals(commitment)} / {commitment.validators.length} APPROVED</Text>
         </View>
       </FadeUp>
 
       <FadeUp delay={250}>
         <View style={{ marginTop: 8, marginBottom: 40 }}>
           <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 16 }]}>VOTER TALLY</Text>
-          <ValidatorItem name="Marcus Lee" letter="M" status="approved" />
-          <ValidatorItem name="Jordan Park" letter="J" status="pending" />
+          {commitment.validators.map((validator) => (
+            <ValidatorItem
+              key={validator.id}
+              name={getUserName(validator.user)}
+              letter={getUserName(validator.user).charAt(0).toUpperCase()}
+              status={getValidatorStatus(commitment, validator.validatorId)}
+            />
+          ))}
         </View>
       </FadeUp>
 
       <FadeUp delay={300}>
+        {error ? (
+          <View style={{ marginBottom: 16 }}>
+            <NoticeCard title="Could not record vote" body={error} />
+          </View>
+        ) : null}
         <View style={{ flexDirection: "row", gap: 16 }}>
-          <View style={{ flex: 1 }}><CTA label="REJECT" variant="danger" onPress={() => router.back()} /></View>
-          <View style={{ flex: 1 }}><CTA label="APPROVE" variant="primary" onPress={() => router.back()} /></View>
+          <View style={{ flex: 1 }}><CTA label="REJECT" variant="danger" onPress={() => handleVote("reject")} disabled={!canVote || isSubmitting} /></View>
+          <View style={{ flex: 1 }}><CTA label="APPROVE" variant="primary" onPress={() => handleVote("approve")} disabled={!canVote || isSubmitting} /></View>
         </View>
       </FadeUp>
     </ScrollView>

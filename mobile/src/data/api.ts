@@ -1,0 +1,152 @@
+import { apiBaseUrl, demoBootstrapIdentity } from "./config";
+import type {
+  CastVoteInput,
+  CircleDto,
+  CommitmentDto,
+  CreateCircleInput,
+  CreateCommitmentInput,
+  CurrentUserContext,
+  SubmitProofInput,
+  UserDto,
+  WalletDto,
+} from "./contracts";
+import type { DataSourceAdapter } from "./gateways";
+
+type BootstrapResponse = {
+  user: UserDto;
+  wallet: WalletDto;
+};
+
+const fetchJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `Request failed: ${response.status}`);
+  }
+
+  return (await response.json()) as T;
+};
+
+export const createApiAdapter = (): DataSourceAdapter => {
+  let bootstrapPromise: Promise<BootstrapResponse> | null = null;
+
+  const ensureBootstrap = async (): Promise<BootstrapResponse> => {
+    if (!bootstrapPromise) {
+      bootstrapPromise = fetchJson<BootstrapResponse>("/users/bootstrap", {
+        method: "POST",
+        body: JSON.stringify(demoBootstrapIdentity),
+      });
+    }
+
+    return bootstrapPromise;
+  };
+
+  return {
+    session: {
+      async getCurrentUserContext(): Promise<CurrentUserContext> {
+        const bootstrap = await ensureBootstrap();
+        return {
+          currentUser: bootstrap.user,
+          people: [bootstrap.user],
+        };
+      },
+    },
+    wallet: {
+      async getWallet(userId: string): Promise<WalletDto> {
+        const response = await fetchJson<{ wallet: WalletDto }>(`/users/${userId}/wallet`);
+        return response.wallet;
+      },
+    },
+    circles: {
+      async listCircles(userId: string): Promise<CircleDto[]> {
+        const response = await fetchJson<{ circles: CircleDto[] }>(
+          `/circles?userId=${encodeURIComponent(userId)}`,
+        );
+        return response.circles;
+      },
+      async getCircle(circleId: string): Promise<CircleDto> {
+        const response = await fetchJson<{ circle: CircleDto }>(`/circles/${circleId}`);
+        return response.circle;
+      },
+      async createCircle(input: CreateCircleInput): Promise<CircleDto> {
+        const response = await fetchJson<{ circle: CircleDto }>("/circles", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        return response.circle;
+      },
+    },
+    commitments: {
+      async listCommitments(filters): Promise<CommitmentDto[]> {
+        const params = new URLSearchParams();
+        if (filters.creatorId) {
+          params.set("creatorId", filters.creatorId);
+        }
+        if (filters.validatorId) {
+          params.set("validatorId", filters.validatorId);
+        }
+        if (filters.status) {
+          params.set("status", filters.status);
+        }
+
+        const query = params.toString();
+        const response = await fetchJson<{ commitments: CommitmentDto[] }>(
+          `/commitments${query ? `?${query}` : ""}`,
+        );
+        return response.commitments;
+      },
+      async getCommitment(commitmentId: string): Promise<CommitmentDto> {
+        const response = await fetchJson<{ commitment: CommitmentDto }>(
+          `/commitments/${commitmentId}`,
+        );
+        return response.commitment;
+      },
+      async createCommitment(input: CreateCommitmentInput): Promise<CommitmentDto> {
+        const response = await fetchJson<{ commitment: CommitmentDto }>("/commitments", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        return response.commitment;
+      },
+      async submitProof(
+        commitmentId: string,
+        input: SubmitProofInput,
+      ): Promise<CommitmentDto> {
+        const response = await fetchJson<{ commitment: CommitmentDto }>(
+          `/commitments/${commitmentId}/submit-proof`,
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+          },
+        );
+        return response.commitment;
+      },
+      async castVote(commitmentId: string, input: CastVoteInput): Promise<CommitmentDto> {
+        const response = await fetchJson<{ commitment: CommitmentDto }>(
+          `/commitments/${commitmentId}/votes`,
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+          },
+        );
+        return response.commitment;
+      },
+      async resolveCommitment(commitmentId: string): Promise<CommitmentDto> {
+        const response = await fetchJson<{ commitment: CommitmentDto }>(
+          `/commitments/${commitmentId}/resolve`,
+          {
+            method: "POST",
+          },
+        );
+        return response.commitment;
+      },
+    },
+  };
+};

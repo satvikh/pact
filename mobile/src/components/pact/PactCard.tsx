@@ -8,7 +8,7 @@ interface PactCardProps {
   stake: string;
   time: string;
   status: string;
-  statusVariant: "green" | "amber" | "muted";
+  statusVariant: "green" | "amber" | "red" | "muted";
   accentColor: string;
   validators?: string[];
   progress?: number;
@@ -18,7 +18,14 @@ interface PactCardProps {
 export function PactCard({
   title, stake, time, status, statusVariant, accentColor, validators, progress, onPress
 }: PactCardProps) {
-  const stakeColor = statusVariant === "green" ? OB.accent : statusVariant === "amber" ? OB.warning : OB.textMuted;
+  const stakeColor =
+    statusVariant === "green"
+      ? OB.accent
+      : statusVariant === "amber"
+        ? OB.warning
+        : statusVariant === "red"
+          ? OB.danger
+          : OB.textMuted;
   const dimmed = statusVariant === "muted";
   
   return (

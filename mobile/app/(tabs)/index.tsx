@@ -2,11 +2,64 @@ import React from "react";
 import { View, Text, ScrollView, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { OB, TYPO } from "../../src/theme/obsidian";
-import { FadeUp, WalletDot, SectionLabel } from "../../src/components/ui/primitives";
+import { FadeUp, NoticeCard, SectionLabel, WalletDot } from "../../src/components/ui/primitives";
 import { PactCard } from "../../src/components/pact/PactCard";
+import { useAppData } from "../../src/data/provider";
+import {
+  countApprovals,
+  formatCurrency,
+  formatDeadline,
+  formatWalletAddress,
+  getAvatarLetter,
+  getCommitmentStatusPresentation,
+  groupCommitmentsForDashboard,
+} from "../../src/data/selectors";
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { commitments, currentUser, error, isLoading, mode, wallet } = useAppData();
+
+  const dashboard = currentUser
+    ? groupCommitmentsForDashboard(commitments, currentUser.id)
+    : { actionRequired: [], active: [], resolved: [] };
+  const activeCommitmentIds = new Set(dashboard.actionRequired.map((commitment) => commitment.id));
+  const activeCards = dashboard.active.filter((commitment) => !activeCommitmentIds.has(commitment.id));
+  const totalEscrowed =
+    currentUser
+      ? commitments
+          .filter(
+            (commitment) =>
+              commitment.creatorId === currentUser.id && commitment.escrow.status === "locked",
+          )
+          .reduce((sum, commitment) => sum + commitment.stakeAmount, 0)
+      : 0;
+  const renderCommitmentCard = (commitment: (typeof commitments)[number]) => {
+    const status = getCommitmentStatusPresentation(commitment.status);
+    const approvals = countApprovals(commitment);
+    const progress =
+      commitment.status === "awaiting_proof"
+        ? 35
+        : commitment.status === "awaiting_votes"
+          ? Math.round((approvals / Math.max(commitment.validators.length, 1)) * 100)
+          : undefined;
+
+    return (
+      <PactCard
+        key={commitment.id}
+        title={commitment.title}
+        stake={formatCurrency(commitment.stakeAmount)}
+        time={formatDeadline(commitment.deadline)}
+        status={status.label}
+        statusVariant={status.variant}
+        accentColor={status.accentColor}
+        validators={commitment.validators
+          .map((validator) => getAvatarLetter(validator.user?.name ?? validator.validatorId))
+          .slice(0, 3)}
+        progress={progress}
+        onPress={() => router.push(`/pact/${commitment.id}`)}
+      />
+    );
+  };
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: OB.bg }} contentContainerStyle={{ padding: 24, paddingBottom: 140, paddingTop: 60 }} showsVerticalScrollIndicator={false}>
@@ -22,7 +75,9 @@ export default function HomeScreen() {
             borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10,
           }}>
             <WalletDot />
-            <Text style={[TYPO.small, { color: OB.textSecondary, letterSpacing: 1.5, marginTop: Platform.OS === 'ios' ? 2 : 0 }]}>9xH3...mK2a</Text>
+            <Text style={[TYPO.small, { color: OB.textSecondary, letterSpacing: 1.5, marginTop: Platform.OS === 'ios' ? 2 : 0 }]}>
+              {wallet ? formatWalletAddress(wallet.publicKey) : "loading"}
+            </Text>
           </View>
         </View>
       </FadeUp>
@@ -36,49 +91,63 @@ export default function HomeScreen() {
           <View style={{ position: "absolute", right: -60, top: -60, width: 160, height: 160, borderRadius: 80, backgroundColor: OB.accent, opacity: 0.04, transform: [{ scale: 2 }], filter: "blur(40px)" as any }} />
           
           <Text style={[TYPO.label, { color: OB.accent, marginBottom: 12 }]}>TOTAL ESCROWED</Text>
-          <Text style={TYPO.dataXl}>$85.00</Text>
+          <Text style={TYPO.dataXl}>{formatCurrency(totalEscrowed)}</Text>
           
           <View style={{ position: "absolute", bottom: 32, right: 32, alignItems: "flex-end" }}>
-            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>ACTIVE</Text>
-            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>3 PACTS</Text>
+            <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 6 }]}>MODE</Text>
+            <Text style={[TYPO.dataMd, { color: OB.textPrimary }]}>{mode.toUpperCase()}</Text>
           </View>
         </View>
       </FadeUp>
 
-      <FadeUp delay={150}>
-        <SectionLabel label="ACTION REQUIRED" />
-        <PactCard
-          title="30min workout streak"
-          stake="$20" time="6h left"
-          status="PROOF DUE" statusVariant="amber"
-          accentColor={OB.warning}
-          validators={["S", "R"]}
-          onPress={() => router.push("/pact/1")}
-        />
-      </FadeUp>
+      {isLoading ? (
+        <FadeUp delay={150}>
+          <NoticeCard title="Loading dashboard" body="Hydrating commitments, wallet state, and your demo workspace." />
+        </FadeUp>
+      ) : error ? (
+        <FadeUp delay={150}>
+          <NoticeCard title="Could not load data" body={error} />
+        </FadeUp>
+      ) : null}
 
-      <FadeUp delay={200}>
+      {!isLoading && !error ? (
+        <FadeUp delay={150}>
+          <SectionLabel label="ACTION REQUIRED" />
+          {dashboard.actionRequired.length > 0 ? (
+            dashboard.actionRequired.map(renderCommitmentCard)
+          ) : (
+            <NoticeCard
+              title="Nothing blocking you"
+              body="No commitments currently require proof or a vote from this account."
+            />
+          )}
+        </FadeUp>
+      ) : null}
+
+      {!isLoading && !error ? (
+        <FadeUp delay={200}>
         <SectionLabel label="ACTIVE PACTS" />
-        <PactCard
-          title="Ship MVP by Friday"
-          stake="$50" time="2d 6h left"
-          status="ACTIVE" statusVariant="green"
-          accentColor={OB.accent}
-          validators={["A", "M", "J"]}
-          progress={28}
-          onPress={() => router.push("/pact/2")}
-        />
-      </FadeUp>
+          {activeCards.length > 0 ? (
+            activeCards.map(renderCommitmentCard)
+          ) : (
+            <NoticeCard
+              title="No active commitments"
+              body="Create a new Pact to see it show up here with live mock state."
+            />
+          )}
+        </FadeUp>
+      ) : null}
 
-      <FadeUp delay={250}>
+      {!isLoading && !error ? (
+        <FadeUp delay={250}>
         <SectionLabel label="RESOLVED" />
-        <PactCard
-          title="Read 10 pages daily"
-          stake="$15" time="3 days ago"
-          status="WON" statusVariant="muted"
-          accentColor={OB.textMuted}
-        />
-      </FadeUp>
+          {dashboard.resolved.length > 0 ? (
+            dashboard.resolved.map(renderCommitmentCard)
+          ) : (
+            <NoticeCard title="No resolved history" body="Resolved commitments will show up here once votes close out." />
+          )}
+        </FadeUp>
+      ) : null}
     </ScrollView>
   );
 }
