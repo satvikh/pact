@@ -55,3 +55,16 @@ export const findWalletsByUserIds = async (userIds: string[]): Promise<DbWallet[
 
   return (data ?? []) as DbWallet[];
 };
+
+export const listWallets = async (): Promise<DbWallet[]> => {
+  const { data, error } = await supabase
+    .from("wallets")
+    .select("id,user_id,public_key,encrypted_private_key,created_at")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as DbWallet[];
+};
