@@ -1,5 +1,5 @@
 import { env } from "./lib/env.js";
-import { buildServer } from "./server.js";
+import { buildServer } from "./buildServer.js";
 
 const app = await buildServer();
 
