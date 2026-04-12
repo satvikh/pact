@@ -49,7 +49,7 @@ export default function ProofScreen() {
       return;
     }
 
-    router.back();
+    router.replace("/(tabs)" as any);
   };
 
   if (!commitment || !currentUser) {
