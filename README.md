@@ -1,4 +1,4 @@
-# Pact 1st @ HackSMU Solana Track
+# Pact - 1st @ HackSMU Solana Track
 
 Put money behind your word.
 
