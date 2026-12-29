@@ -15,6 +15,7 @@ const envSchema = z.object({
     .trim()
     .min(1)
     .default("DEMO_USDC_MOCK_MINT"),
+  PACT_REVIEWER_DEMO: z.enum(["yes","no"]).default("no"),
   SOLANA_SERVER_KEYPAIR_PATH: z.string().trim().optional(),
   SUPABASE_URL: z.string().url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
@@ -43,6 +44,7 @@ export const env = {
   SOLANA_RPC_URL: parsedEnv.SOLANA_RPC_URL,
   SOLANA_ENVIRONMENT: parsedEnv.SOLANA_ENVIRONMENT,
   SOLANA_DEMO_TOKEN_MINT: parsedEnv.SOLANA_DEMO_TOKEN_MINT,
+  PACT_REVIEWER_DEMO: parsedEnv.PACT_REVIEWER_DEMO==="yes",
   SOLANA_SERVER_KEYPAIR_PATH: parsedEnv.SOLANA_SERVER_KEYPAIR_PATH,
   SUPABASE_URL: parsedEnv.SUPABASE_URL,
   SUPABASE_SECRET_KEY: parsedEnv.SUPABASE_SECRET_KEY,

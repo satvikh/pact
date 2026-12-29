@@ -123,6 +123,12 @@ export const AuthScreen = () => {
         </Text>
       </View>
 
+      {process.env.EXPO_PUBLIC_REVIEWER_DEMO === "yes" && (
+        <Text style={[TYPO.small, { color: OB.textSecondary, marginBottom: 16 }]}>
+          Reviewer demo · Use a disposable email, a unique password and sample photos only. Stakes use devnet test tokens with no cash value.
+        </Text>
+      )}
+
       {/* ── Inputs ── */}
       <View style={{ gap: 12, marginBottom: 8 }}>
         {!isSignIn && (

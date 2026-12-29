@@ -114,6 +114,19 @@ GET /health. Check escrow.lockSignature and escrow.refundSignature in the
 participant response on Solana Explorer with cluster=devnet. A forfeit leaves
 tokens in the circle vault, so there is only the original lock receipt.
 
+For a short, unverified reviewer demo only, use an empty project with Confirm
+email off, disposable addresses and synthetic proof. Apply
+`backend/scripts/reviewer-limits.sql` once before enabling
+`PACT_REVIEWER_DEMO=yes` on the SPL backend. This caps the demo at 24 wallets,
+14 circles and 200 pacts. Reserve rent for 38 token accounts and fees for 24
+one-signer transactions and 400 two-signer transfers, plus a safety margin.
+Store the disposable payer JSON as the backend secret
+`SOLANA_SERVER_KEYPAIR_JSON` instead of a file on ephemeral hosts. The first
+balance lookup creates the wallet's token account and mints 100 test tokens in
+one transaction. Existing accounts never receive automatic top-ups.
+Set `EXPO_PUBLIC_REVIEWER_DEMO=yes` for the signup notice. Export with
+`npx expo export --platform web --clear` after changing any Expo settings.
+
 The creator can edit or cancel for a refund before the deadline and before proof.
 Missed proof or a fully voted tie forfeits. With incomplete voting and no
 majority the stake is refunded 24 hours after the proof deadline. Identical

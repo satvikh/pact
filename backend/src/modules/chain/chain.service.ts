@@ -1,15 +1,18 @@
 import {
+  createAssociatedTokenAccountInstruction,
+  createMintToCheckedInstruction,
   getAccount,
   getAssociatedTokenAddress,
   TokenAccountNotFoundError,
   getMint,
 } from "@solana/spl-token";
-import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import { setTimeout as delay } from "node:timers/promises";
+import { Transaction, Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { env } from "../../lib/env.js";
-import { badRequest } from "../../lib/errors.js";
+import { AppError, badRequest } from "../../lib/errors.js";
 import { supabase } from "../../lib/supabase.js";
 import { createCircleWalletRecord, updateCircleWalletVault } from "./circle-wallet.service.js";
 import {
@@ -63,6 +66,13 @@ const getMintPublicKey = (): PublicKey => {
 };
 
 export const getServerKeypair = (): Keypair => {
+  if (process.env.SOLANA_SERVER_KEYPAIR_JSON) {
+    try {
+      return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(process.env.SOLANA_SERVER_KEYPAIR_JSON)));
+    } catch {
+      throw new Error("Invalid devnet payer configuration");
+    }
+  }
   const keypairPath = path.resolve(
     process.cwd(),
     env.SOLANA_SERVER_KEYPAIR_PATH || ".devnet-server-keypair.json",
@@ -82,6 +92,36 @@ export const getServerKeypair = (): Keypair => {
 const isSplTokenMode = (): boolean => env.ESCROW_MODE === "spl_token";
 
 const mockedCircleVaultAddress = (circleId: string): string => `mock-vault-${circleId}`;
+
+// Only the authenticated user's server-created wallet can reach this path.
+// The non-idempotent account creation and mint MUST stay atomic. A second
+// transaction then fails before minting, even across workers or after a timeout.
+const funding = new Map<string, Promise<{ amount: bigint }>>();
+async function startReviewer(owner: PublicKey, address: PublicKey) {
+  await assertDevnet();
+  const payer = getServerKeypair();
+  const mint = getMintPublicKey();
+  const tx = new Transaction().add(
+    createAssociatedTokenAccountInstruction(payer.publicKey, address, owner, mint),
+    createMintToCheckedInstruction(mint, address, payer.publicKey, 100000000n, 6),
+  );
+  await solanaConnection
+    .sendTransaction(tx, [payer], { preflightCommitment: "confirmed", maxRetries: 3 })
+    .catch(() => undefined); // A competing request or a lost response can still mean success.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const account = await getAccount(solanaConnection, address).catch((error) => {
+      if (error instanceof TokenAccountNotFoundError) return null;
+      throw error;
+    });
+    if (account) return account;
+    await delay(500);
+  }
+  throw new AppError(
+    503,
+    "DEMO_PENDING",
+    "Demo tokens are pending. Refresh your balance in a few seconds.",
+  );
+}
 
 export class DemoChainService implements ChainService {
   getConfig(): ChainConfig {
@@ -116,7 +156,14 @@ export class DemoChainService implements ChainService {
     if (isSplTokenMode()) {
       const address = await getAssociatedTokenAddress(getMintPublicKey(), owner);
       const tokenAccount = await getAccount(solanaConnection, address).catch((error) => {
-        if (error instanceof TokenAccountNotFoundError) return { amount: 0n };
+        if (error instanceof TokenAccountNotFoundError) {
+          if (!env.PACT_REVIEWER_DEMO) return { amount: 0n };
+          const pending = funding.get(walletAddress);
+          if (pending) return pending;
+          const started = startReviewer(owner, address).finally(() => funding.delete(walletAddress));
+          funding.set(walletAddress, started);
+          return started;
+        }
         throw error;
       });
 
@@ -157,7 +204,7 @@ export class DemoChainService implements ChainService {
     const owner = parseSolanaPublicKey(walletAddress);
 
     try {
-      if (!isSplTokenMode()) throw new Error("No SOL in mock mode");
+      if (!isSplTokenMode() || env.PACT_REVIEWER_DEMO) throw new Error("No SOL valuation in demo mode");
       const lamports = await solanaConnection.getBalance(owner, "confirmed");
       const amount = lamports / LAMPORTS_PER_SOL;
 

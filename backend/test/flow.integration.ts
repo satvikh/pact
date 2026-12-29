@@ -55,7 +55,14 @@ for (const mode of devnet ? ["devnet"] : ["mocked", "LiteSVM"])
         };
       }
       const [owner, a, b, other] = await Promise.all(["Owner", "Ada", "Ben", "Outside"].map(signup));
-      if (svm) await svm.fund((await owner("/auth/me")).wallet.publicKey);
+      if (svm) {
+        await owner("/auth/me");
+        const wallets = await Promise.all([owner("/wallets/me"), owner("/wallets/me")]);
+        assert.deepEqual(
+          wallets.map((w) => w.wallet.tokenBalance),
+          [100, 100],
+        );
+      }
       if (devnet) {
         const payer = getServerKeypair(),
           mint = new PublicKey(env.SOLANA_DEMO_TOKEN_MINT);

@@ -1,5 +1,5 @@
 import { FailedTransactionMetadata, LiteSVM } from "litesvm";
-import { createMint, createAssociatedTokenAccount, mintTo, getAccount } from "@solana/spl-token";
+import { createMint, getAccount } from "@solana/spl-token";
 import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,6 +56,7 @@ export async function setupSvm() {
   const mint = await createMint(rpc, payer, payer.publicKey, null, 6);
   Object.assign(env, {
     SOLANA_SERVER_KEYPAIR_PATH: file,
+    PACT_REVIEWER_DEMO: true,
     ESCROW_MODE: "spl_token",
     SOLANA_DEMO_TOKEN_MINT: mint.toBase58(),
   });
@@ -67,10 +68,6 @@ export async function setupSvm() {
     close() {
       unlinkSync(file);
       rmdirSync(dir);
-    },
-    async fund(address: string) {
-      const account = await createAssociatedTokenAccount(rpc, payer, mint, new PublicKey(address));
-      await mintTo(rpc, payer, mint, account, payer, 100000000n);
     },
     async check(vault: string) {
       assert.equal((await getAccount(rpc, new PublicKey(vault))).amount, 30000000n);
