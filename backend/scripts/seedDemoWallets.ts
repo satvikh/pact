@@ -1,21 +1,20 @@
 import { z } from "zod";
 import {
-  createMint,
+  createInitializeMintInstruction,
   getAccount,
-  getOrCreateAssociatedTokenAccount,
-  mintTo,
+  getMint,
+  getAssociatedTokenAddressSync,
+  MINT_SIZE,
+  TOKEN_PROGRAM_ID,
+  TokenAccountNotFoundError,
 } from "@solana/spl-token";
-import {
-  Keypair,
-  LAMPORTS_PER_SOL,
-  PublicKey,
-  type Commitment,
-} from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { checkBudget, sendSetup, fundDemo } from "./devnet.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { env } from "../src/lib/env.js";
-import { solanaConnection,assertDevnet } from "../src/modules/chain/solana.service.js";
+import { solanaConnection, assertDevnet } from "../src/modules/chain/solana.service.js";
 import { upsertDemoBalance } from "../src/modules/chain/token.service.js";
 import { listWallets } from "../src/modules/wallets/wallets.repo.js";
 
@@ -23,7 +22,12 @@ const DEMO_TOKEN_DECIMALS = 6;
 const PLACEHOLDER_MINT = "DEMO_USDC_MOCK_MINT";
 
 const argsSchema = z.object({
-  amount: z.coerce.number().positive().max(env.MAX_DEMO_STAKE_AMOUNT).default(100),
+  amount: z.coerce
+    .number()
+    .min(0.000001)
+    .max(env.MAX_DEMO_STAKE_AMOUNT)
+    .refine((n) => Number(n.toFixed(6)) === n)
+    .default(100),
   skipDbMirror: z.boolean().default(false),
 });
 
@@ -42,7 +46,7 @@ const assertDemoEnvironment = () => {
     throw new Error("Refusing to seed demo wallet funds in production.");
   }
 
-  if (env.SOLANA_ENVIRONMENT !== "devnet" && env.SOLANA_ENVIRONMENT !== "localnet") {
+  if (env.SOLANA_ENVIRONMENT !== "devnet") {
     throw new Error(`Unsupported demo environment: ${env.SOLANA_ENVIRONMENT}`);
   }
 };
@@ -61,46 +65,12 @@ const loadOrCreateServerKeypair = (): Keypair => {
 
   const keypair = Keypair.generate();
   mkdirSync(path.dirname(keypairPath), { recursive: true });
-  writeFileSync(keypairPath, JSON.stringify(Array.from(keypair.secretKey)),{mode:0o600,flag:"wx"});
+  writeFileSync(keypairPath, JSON.stringify(Array.from(keypair.secretKey)), { mode: 0o600, flag: "wx" });
 
   console.log(`Created devnet mint authority keypair at ${keypairPath}`);
   console.log(`Authority public key: ${keypair.publicKey.toBase58()}`);
 
   return keypair;
-};
-
-const confirmSignature = async (signature: string, commitment: Commitment = "confirmed") => {
-  const latestBlockhash = await solanaConnection.getLatestBlockhash(commitment);
-  await solanaConnection.confirmTransaction(
-    {
-      signature,
-      ...latestBlockhash,
-    },
-    commitment,
-  );
-};
-
-const ensurePayerHasSol = async (payer: Keypair) => {
-  const balance = await solanaConnection.getBalance(payer.publicKey, "confirmed");
-  if (balance >= LAMPORTS_PER_SOL) {
-    return;
-  }
-
-  console.log(`Airdropping devnet SOL to mint authority ${payer.publicKey.toBase58()}...`);
-  try {
-    const signature = await solanaConnection.requestAirdrop(payer.publicKey, 2 * LAMPORTS_PER_SOL);
-    await confirmSignature(signature);
-  } catch (error) {
-    throw new Error(
-      [
-        "Could not airdrop devnet SOL to the mint authority.",
-        `Mint authority: ${payer.publicKey.toBase58()}`,
-        "Fund that address with devnet SOL, then rerun npm run seed:wallets.",
-        "Faucet: https://faucet.solana.com",
-        error instanceof Error ? error.message : JSON.stringify(error),
-      ].join("\n"),
-    );
-  }
 };
 
 const updateLocalEnvFile = (updates: Record<string, string>) => {
@@ -132,31 +102,10 @@ const updateLocalEnvFile = (updates: Record<string, string>) => {
     }
   }
 
-  writeFileSync(envPath, `${updatedLines.filter((line, index, all) => line !== "" || index < all.length - 1).join("\n")}\n`);
-};
-
-const ensureDemoMint = async (payer: Keypair): Promise<PublicKey> => {
-  if (env.SOLANA_DEMO_TOKEN_MINT !== PLACEHOLDER_MINT) {
-    return new PublicKey(env.SOLANA_DEMO_TOKEN_MINT);
-  }
-
-  const mint = await createMint(
-    solanaConnection,
-    payer,
-    payer.publicKey,
-    null,
-    DEMO_TOKEN_DECIMALS,
+  writeFileSync(
+    envPath,
+    `${updatedLines.filter((line, index, all) => line !== "" || index < all.length - 1).join("\n")}\n`,
   );
-
-  updateLocalEnvFile({
-    SOLANA_DEMO_TOKEN_MINT: mint.toBase58(),
-    SOLANA_SERVER_KEYPAIR_PATH: env.SOLANA_SERVER_KEYPAIR_PATH || ".devnet-server-keypair.json",
-  });
-
-  console.log(`Created devnet DEMO_USDC mint: ${mint.toBase58()}`);
-  console.log("Updated backend/.env with the mint address.");
-
-  return mint;
 };
 
 const toBaseUnits = (amount: number): bigint => {
@@ -180,9 +129,8 @@ const mirrorBalanceToDatabase = async (
       tokenMintAddress: mintAddress,
       environment: env.SOLANA_ENVIRONMENT,
     });
-  } catch (error) {
+  } catch {
     console.warn("Could not mirror SPL balance into Supabase demo_wallet_balances.");
-    console.warn(error instanceof Error ? error.message : JSON.stringify(error, null, 2));
   }
 };
 
@@ -190,57 +138,64 @@ const main = async () => {
   await assertDevnet();
   assertDemoEnvironment();
   const { amount, skipDbMirror } = parseArgs();
-  const wallets = await listWallets();
+  const mintOnly = process.argv.includes("--mint-only");
+  const wallets = mintOnly ? [] : await listWallets();
   const payer = loadOrCreateServerKeypair();
-  await ensurePayerHasSol(payer);
-  const mint = await ensureDemoMint(payer);
+  const fresh = env.SOLANA_DEMO_TOKEN_MINT === PLACEHOLDER_MINT ? Keypair.generate() : null;
+  const mint = fresh?.publicKey ?? new PublicKey(env.SOLANA_DEMO_TOKEN_MINT);
+  if (!fresh) {
+    const info = await getMint(solanaConnection, mint);
+    if (info.decimals !== DEMO_TOKEN_DECIMALS || !info.mintAuthority?.equals(payer.publicKey))
+      throw Error("Expected a six-decimal disposable mint owned by this devnet payer");
+  }
   const targetBaseUnits = toBaseUnits(amount);
-
-  console.log(
-    `Seeding ${wallets.length} wallet(s) with at least ${amount} ${env.TOKEN_SYMBOL} on ${env.SOLANA_ENVIRONMENT}.`,
-  );
-  console.log(`Mint: ${mint.toBase58()}`);
-  console.log(`Solscan: https://solscan.io/token/${mint.toBase58()}?cluster=devnet`);
-
-  let fundedCount = 0;
-
+  const plans = [];
   for (const wallet of wallets) {
     const owner = new PublicKey(wallet.public_key);
-    const tokenAccount = await getOrCreateAssociatedTokenAccount(
-      solanaConnection,
-      payer,
-      mint,
-      owner,
-    );
-    const account = await getAccount(solanaConnection, tokenAccount.address);
-
-    if (account.amount < targetBaseUnits) {
-      await mintTo(
-        solanaConnection,
-        payer,
-        mint,
-        tokenAccount.address,
-        payer.publicKey,
-        targetBaseUnits - account.amount,
-      );
-    }
-
-    const updatedAccount = await getAccount(solanaConnection, tokenAccount.address);
-    const updatedAmount = fromBaseUnits(updatedAccount.amount);
-
-    if (!skipDbMirror) {
-      await mirrorBalanceToDatabase(wallet.public_key, updatedAmount, mint.toBase58());
-    }
-
-    fundedCount += 1;
-
-    console.log(
-      `${fundedCount}/${wallets.length} ${wallet.public_key} -> ${updatedAmount} ${env.TOKEN_SYMBOL}`,
-    );
-    console.log(`  token account: ${tokenAccount.address.toBase58()}`);
+    const address = getAssociatedTokenAddressSync(mint, owner);
+    const account = fresh
+      ? null
+      : await getAccount(solanaConnection, address).catch((error) => {
+          if (error instanceof TokenAccountNotFoundError) return null;
+          throw error;
+        });
+    plans.push({ owner, address, missing: !account, topUp: targetBaseUnits - (account?.amount ?? 0n) });
   }
-
-  console.log(`Done. Seeded ${fundedCount} wallet(s).`);
+  const { mintRent } = await checkBudget(payer.publicKey, {
+    createMint: !!fresh,
+    newAccounts: plans.filter((p) => p.missing).length,
+    topUps: plans.filter((p) => p.topUp > 0n).length,
+    transfers: 0,
+  });
+  if (fresh) {
+    await sendSetup(
+      new Transaction().add(
+        SystemProgram.createAccount({
+          fromPubkey: payer.publicKey,
+          newAccountPubkey: mint,
+          space: MINT_SIZE,
+          lamports: mintRent,
+          programId: TOKEN_PROGRAM_ID,
+        }),
+        createInitializeMintInstruction(mint, DEMO_TOKEN_DECIMALS, payer.publicKey, null),
+      ),
+      payer,
+      fresh,
+    );
+    if (!mintOnly)
+      updateLocalEnvFile({
+        SOLANA_DEMO_TOKEN_MINT: mint.toBase58(),
+        SOLANA_SERVER_KEYPAIR_PATH: env.SOLANA_SERVER_KEYPAIR_PATH || ".devnet-server-keypair.json",
+      });
+  }
+  console.log(`Mint: ${mint.toBase58()}`);
+  for (const { owner, address, topUp } of plans) {
+    if (topUp > 0n) await fundDemo(payer, mint, owner, topUp);
+    const updatedAmount = fromBaseUnits((await getAccount(solanaConnection, address)).amount);
+    if (!skipDbMirror) await mirrorBalanceToDatabase(owner.toBase58(), updatedAmount, mint.toBase58());
+    console.log(`${owner.toBase58()} -> ${updatedAmount} ${env.TOKEN_SYMBOL}`);
+  }
+  console.log(`Done. Seeded ${plans.length} wallet(s).`);
 };
 
 try {

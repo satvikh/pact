@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { getAccount, getOrCreateAssociatedTokenAccount, mintTo } from "@solana/spl-token";
+import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { checkBudget, fundDemo } from "../scripts/devnet.js";
 import { PublicKey } from "@solana/web3.js";
 import { solanaConnection as rpc } from "../src/modules/chain/solana.service.js";
 import { getServerKeypair } from "../src/modules/chain/chain.service.js";
@@ -59,10 +60,18 @@ for (const mode of devnet ? ["devnet"] : ["mocked", "LiteSVM"])
         const payer = getServerKeypair(),
           mint = new PublicKey(env.SOLANA_DEMO_TOKEN_MINT);
         const address = new PublicKey((await owner("/auth/me")).wallet.publicKey);
-        const account = await getOrCreateAssociatedTokenAccount(rpc, payer, mint, address);
-        assert.equal(account.amount, 0n);
-        const receipt = await mintTo(rpc, payer, mint, account.address, payer, 100000000n);
-        console.log("Seed https://explorer.solana.com/tx/" + receipt + "?cluster=devnet");
+        const account = getAssociatedTokenAddressSync(mint, address);
+        assert.equal(await rpc.getAccountInfo(account), null);
+        // One setup transaction creates and funds the creator account. The
+        // first lock creates the vault. Six locks and three returns follow.
+        await checkBudget(payer.publicKey, {
+          createMint: false,
+          newAccounts: 2,
+          topUps: 1,
+          transfers: 9,
+        });
+        await fundDemo(payer, mint, address, 100000000n);
+        console.log("Creator token account", account.toBase58());
       }
       const finalized = async (path: string) => {
         if (!devnet) return;
@@ -71,7 +80,11 @@ for (const mode of devnet ? ["devnet"] : ["mocked", "LiteSVM"])
           if (c.escrow.status !== "pending") {
             assert.ok(c.escrow.lockSignature);
             const sig = c.escrow.refundSignature ?? c.escrow.lockSignature;
-            console.log(c.escrow.status, "https://explorer.solana.com/tx/" + sig + "?cluster=devnet");
+            console.log(
+              c.title,
+              c.escrow.status,
+              "https://explorer.solana.com/tx/" + sig + "?cluster=devnet",
+            );
             return;
           }
           await delay(3000);
@@ -82,6 +95,7 @@ for (const mode of devnet ? ["devnet"] : ["mocked", "LiteSVM"])
       assert.equal(await balance(), 100);
       await owner("/dev/reset-demo", {}, 404);
       const { circle } = await owner("/circles", { title: "Test circle" }, 201);
+      if (devnet) console.log("Vault", circle.onchainVaultAddress);
       await other("/circles/" + circle.id, undefined, 403);
       const { inviteCode } = await owner("/circles/" + circle.id + "/invites", {}, 201);
       const join = "/invites/" + inviteCode + "/accept";
@@ -156,6 +170,7 @@ for (const mode of devnet ? ["devnet"] : ["mocked", "LiteSVM"])
         const { commitment } = await owner(path);
         assert.equal(commitment.status, "lost");
         assert.equal(commitment.escrow.status, "forfeited");
+        assert.equal(await balance(), title === "Reject" ? 90 : 80);
       }
       assert.equal(await balance(), 80);
       const cancel = await start("Cancel");

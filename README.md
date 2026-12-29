@@ -96,6 +96,12 @@ on an always-on Node host so the ten-second reconciliation loop runs. Build
 mobile with npm run build:web and serve dist with SPA fallback. Only the API
 URL, Supabase URL and public client key are needed in the Expo environment.
 
+Local tests disable email confirmation. For external signup with confirmation,
+configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+and test delivery to an address outside the project team. Supabase's default
+sender only reaches team members. Pre-created, controlled demo accounts can
+support a walkthrough but do not verify external signup.
+
 For SPL use an isolated database, disposable devnet fee payer and six-decimal
 test mint only. Set SOLANA_SERVER_KEYPAIR_PATH to a protected file outside
 Git. From a trusted development environment run npm run seed:wallets with a
@@ -156,9 +162,28 @@ separate Auth users, real Storage and Postgres, and runs both mocked escrow
 and SPL transactions in LiteSVM. The latter simulates RPC loss and does not
 produce devnet receipts. For Expo run npx tsc --noEmit and npm run build:web.
 
-To repeat the integration suite on **real devnet** instead, stop the local
-API first, use a fresh local Supabase instance, configure the funded payer
-and mint above, then run `PACT_RUN_DEVNET=yes npm run integration` from backend.
-It funds only the new synthetic creator, prints public Explorer links and
-checks the final vault balance. This opt-in test spends devnet SOL for rent
-and fees. Do not run on a shared database.
+### Real devnet check
+
+Use the disposable local Supabase setup above. Stop the API before running the
+suite. From backend, point SOLANA_SERVER_KEYPAIR_PATH at a protected file
+outside the repository. The seed command creates a disposable payer if needed,
+prints its public address and checks the live rent and fee budget. Fund **only
+the public address** using a [devnet faucet](https://solana.com/developers/cookbook/development/airdrops-and-faucets).
+The public RPC no longer offers airdrops.
+
+With the placeholder mint and mock default still in the local environment, run
+`npm run seed:wallets -- --mint-only`. This creates the mint without updating
+.env or topping up any wallets. Keep the same payer and use the printed mint
+address in the next command.
+
+```bash
+SOLANA_DEMO_TOKEN_MINT='paste-the-printed-mint-address' ESCROW_MODE=spl_token PACT_RUN_DEVNET=yes npm run integration
+```
+
+The test creates four local identities and funds only the new creator with
+100 test tokens. It prints public receipts for six locks and three returns.
+The final balances should be 70 in the creator account and 30 in the vault.
+The first run needs rent for the mint and two token accounts, the payer's
+rent reserve, and fees for 21 signatures. Quotes are in lamports and are
+checked separately before mint creation and before funding the creator.
+Never run against a shared database or use any real funds.
