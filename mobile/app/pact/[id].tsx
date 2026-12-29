@@ -35,7 +35,8 @@ export default function DetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { currentUser, getCommitment, updateCommitmentDetails } = useAppData();
+  const { currentUser, getCommitment, cancelPact, updateCommitmentDetails } = useAppData();
+  const [confirmCancel,setConfirmCancel] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -170,6 +171,13 @@ export default function DetailScreen() {
             </View>
           ) : (
             <View style={{ marginBottom: 24 }}>
+              {editError ? <NoticeCard title="Could not cancel" body={editError}/> : null}
+              <CTA label={confirmCancel ? "CONFIRM CANCELLATION" : "CANCEL PACT & REFUND"} variant="secondary" onPress={async ()=>{
+                if (!confirmCancel) return setConfirmCancel(true);
+                try { await cancelPact(commitment.id); }
+                catch (error) { setEditError(error instanceof Error ? error.message : "Retry cancellation"); }
+                finally { setConfirmCancel(false); }
+              }} />
               <CTA label="EDIT DETAILS" variant="secondary" onPress={startEditing} />
             </View>
           )}
@@ -188,7 +196,7 @@ export default function DetailScreen() {
           </View>
         </View>
         <RuleBox
-          text={`${Math.floor(commitment.validators.length / 2) + 1} of ${commitment.validators.length} validators must approve. Rejections: ${rejections}.`}
+          text={`${Math.floor(commitment.validators.length / 2) + 1} of ${commitment.validators.length} validators must approve. Rejections: ${rejections}. Missed proof or a full tie forfeits the stake. If votes are missing and neither side has a majority 24 hours after the deadline, the stake is refunded.`}
         />
       </FadeUp>
 
@@ -240,18 +248,7 @@ export default function DetailScreen() {
             />
           </View>
         ) : null}
-        {lifecycleStatus === "won" || lifecycleStatus === "lost" ? (
-          <View style={{ marginBottom: 20 }}>
-            <NoticeCard
-              title={lifecycleStatus === "won" ? "Commitment complete" : "Commitment lost"}
-              body={
-                lifecycleStatus === "won"
-                  ? `Escrow status: ${commitment.escrow.status}. Funds are marked as released.`
-                  : `Escrow status: ${commitment.escrow.status}. Stake is marked as forfeited.`
-              }
-            />
-          </View>
-        ) : null}
+        <NoticeCard title={status.label} body={`Demo escrow · ${commitment.escrow.status.replace("_"," ")}`} />
         <View style={{ gap: 12, marginTop: 8 }}>
           {allowSubmitProof ? (
             <CTA label="SUBMIT PROOF" density="compact" onPress={() => router.push(`/pact/${id}/submit`)} />

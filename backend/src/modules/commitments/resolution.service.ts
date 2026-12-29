@@ -80,11 +80,12 @@ export const buildCommitmentTimeline = (
     });
   }
 
-  if (commitment.status === "won" || commitment.status === "lost") {
+  if (["won","lost","cancelled"].includes(commitment.status)) {
     events.push({
       type: "resolved",
       at: commitment.updated_at,
-      label: commitment.status === "won" ? "Stake returned" : "Stake forfeited",
+      label: commitment.escrowStatus === "released" ? "Stake returned" :
+        commitment.escrowStatus === "forfeited" ? "Stake forfeited" : "Escrow unconfirmed",
     });
   }
 

@@ -47,35 +47,11 @@ export const formatProofTypeLabel = (proofType: string): string =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(" ");
 
-/** Mirrors backend `computeResolution` so UI matches outcomes even if DB status lags. */
-export const getEffectiveCommitmentStatus = (commitment: CommitmentDto): CommitmentStatus => {
-  if (commitment.status !== "awaiting_votes") {
-    return commitment.status;
-  }
-
-  const { votes, validators } = commitment;
-  const validatorCount = validators.length;
-  const approvals = votes.filter((vote) => vote.decision === "approve").length;
-  const rejects = votes.filter((vote) => vote.decision === "reject").length;
-  const threshold = Math.floor(validatorCount / 2) + 1;
-
-  if (approvals >= threshold) {
-    return "won";
-  }
-
-  if (rejects >= threshold) {
-    return "lost";
-  }
-
-  if (votes.length >= validatorCount) {
-    return approvals > rejects ? "won" : "lost";
-  }
-
-  return commitment.status;
-};
+export const getEffectiveCommitmentStatus = (commitment: CommitmentDto) => commitment.status;
 
 export const getCommitmentStatusPresentation = (commitment: CommitmentDto) => {
   const status = getEffectiveCommitmentStatus(commitment);
+  if (commitment.escrow.status==="pending") return {label:"Transfer pending",variant:"amber" as const,accentColor:OB.warning};
   switch (status) {
     case "awaiting_proof":
       return { label: "Proof Due", variant: "amber" as const, accentColor: OB.warning };
@@ -105,12 +81,12 @@ export const isValidatorForCommitment = (commitment: CommitmentDto, userId: stri
   commitment.validators.some((validator) => validator.validatorId === userId);
 
 export const requiresAction = (commitment: CommitmentDto, userId: string): boolean => {
-  if (commitment.creatorId === userId && commitment.status === "awaiting_proof") {
+  if (commitment.creatorId === userId && commitment.escrow.status==="locked" && Date.parse(commitment.deadline)>Date.now() && commitment.status === "awaiting_proof") {
     return true;
   }
 
   return (
-    getEffectiveCommitmentStatus(commitment) === "awaiting_votes" &&
+    getEffectiveCommitmentStatus(commitment) === "awaiting_votes" && commitment.escrow.status==="locked" && Date.parse(commitment.deadline)+86400000>Date.now() &&
     isValidatorForCommitment(commitment, userId) &&
     !hasUserVoted(commitment, userId)
   );
@@ -141,10 +117,10 @@ export const getValidatorStatus = (
 };
 
 export const canSubmitProof = (commitment: CommitmentDto, userId: string): boolean =>
-  commitment.creatorId === userId && commitment.status === "awaiting_proof" && !commitment.proof;
+  commitment.creatorId === userId && commitment.escrow.status==="locked" && Date.parse(commitment.deadline)>Date.now() && commitment.status === "awaiting_proof" && !commitment.proof;
 
 export const canVoteOnCommitment = (commitment: CommitmentDto, userId: string): boolean =>
-  getEffectiveCommitmentStatus(commitment) === "awaiting_votes" &&
+  getEffectiveCommitmentStatus(commitment) === "awaiting_votes" && commitment.escrow.status==="locked" && Date.parse(commitment.deadline)+86400000>Date.now() &&
   isValidatorForCommitment(commitment, userId) &&
   !hasUserVoted(commitment, userId);
 
@@ -152,9 +128,7 @@ export const getAvailableValidators = (people: UserDto[], currentUserId: string)
   people.filter((person) => person.id !== currentUserId);
 
 export const canEditCommitment = (commitment: CommitmentDto, userId: string): boolean =>
-  commitment.creatorId === userId &&
-  !commitment.proof &&
-  ["active", "awaiting_proof"].includes(commitment.status);
+  canSubmitProof(commitment,userId);
 
 export const getProfileStats = (commitments: CommitmentDto[], userId: string) => {
   const created = commitments.filter((commitment) => commitment.creatorId === userId);

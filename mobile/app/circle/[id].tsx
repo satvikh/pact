@@ -118,7 +118,7 @@ export default function CircleDetailScreen() {
             }}
           >
             <Text style={[TYPO.label, { color: OB.textSecondary, marginBottom: 8 }]}>SHARE THIS CODE</Text>
-            <Text style={[TYPO.dataXl, { color: OB.accent }]}>{inviteCode}</Text>
+            <Text selectable adjustsFontSizeToFit numberOfLines={1} style={[TYPO.dataLg, { color: OB.accent, fontSize:22 }]}>{inviteCode}</Text>
             {inviteLink ? (
               <Text
                 style={[

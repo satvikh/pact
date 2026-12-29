@@ -110,8 +110,8 @@ export default function SettingsScreen() {
   const stats = getProfileStats(commitments, currentUser.id);
   const notifications = getNotifications(commitments, circles, people, currentUser.id);
   const walletUsdValue =
-    wallet?.solUsdValue !== null && wallet?.solUsdValue !== undefined
-      ? formatCurrency(wallet.solUsdValue)
+    wallet?.tokenBalance !== null && wallet?.tokenBalance !== undefined
+      ? formatCurrency(wallet.tokenBalance)
       : "—";
   const initial = currentUser.name.trim().charAt(0).toUpperCase();
 
@@ -196,7 +196,7 @@ export default function SettingsScreen() {
             }}
           >
             <Text style={TYPO.body}>
-              {wallet ? formatSolBalance(wallet.solBalance) : "Loading..."}
+              {wallet ? "DEMO USDC · TEST ONLY" : "Loading..."}
             </Text>
             {wallet && (
               <>
@@ -473,7 +473,7 @@ export default function SettingsScreen() {
             <InputField
               value={joinCode}
               onChangeText={setJoinCode}
-              placeholder="PACT-AB12"
+              placeholder="PACT-ABCDEFGHIJKL"
             />
             {formError && <NoticeCard title="Error" body={formError} />}
             <CTA

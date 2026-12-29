@@ -6,7 +6,7 @@ export const inviteCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^PACT-[A-Z0-9]{4}$/, "Invite code must look like PACT-AB12");
+  .regex(/^PACT-[A-Z0-9]{12}$/, "Invite code must look like PACT-ABCDEFGHIJKL");
 
 export const createCircleInviteParamsSchema = z.object({
   circleId: z.string().uuid(),

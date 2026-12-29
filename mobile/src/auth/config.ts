@@ -26,7 +26,7 @@ export const authConfig: AuthConfig = {
   apiBaseUrl:
     expoExtra.apiBaseUrl?.trim().replace(/\/+$/, "") ??
     process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ??
-    "https://pact-black.vercel.app",
+    "http://localhost:5001",
 };
 
 export const isAuthConfigured =

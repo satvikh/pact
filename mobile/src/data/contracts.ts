@@ -22,6 +22,7 @@ export type UserDto = {
 
 export type WalletDto = {
   publicKey: string;
+  tokenBalance: number;
   solBalance: number | null;
   solUsdPrice: number;
   solUsdValue: number | null;

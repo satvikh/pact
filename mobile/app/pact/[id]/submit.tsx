@@ -38,7 +38,7 @@ export default function ProofScreen() {
   const { id } = useLocalSearchParams();
   const { currentUser, getCommitment, submitProof, uploadProofImage } = useAppData();
   const commitment = typeof id === "string" ? getCommitment(id) : undefined;
-  const [imageUrl, setImageUrl] = useState("");
+
   const [selectedDataUrl, setSelectedDataUrl] = useState<string | null>(null);
   const [previewUri, setPreviewUri] = useState("");
   const [note, setNote] = useState("");
@@ -116,22 +116,20 @@ export default function ProofScreen() {
 
     setSelectedDataUrl(`data:${mimeType};base64,${asset.base64}`);
     setPreviewUri(asset.uri);
-    setImageUrl("");
+
   };
 
   const handleSubmit = async () => {
     setError(null);
 
-    if (!selectedDataUrl && !/^https?:\/\//i.test(imageUrl.trim())) {
-      setError("Choose a photo or paste an uploaded image URL.");
+    if (!selectedDataUrl) {
+      setError("Choose a photo.");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const storedImageUrl = selectedDataUrl
-        ? await uploadProofImage(commitment.id, selectedDataUrl)
-        : imageUrl.trim();
+      const storedImageUrl = await uploadProofImage(commitment.id, selectedDataUrl);
       await submitProof(commitment.id, storedImageUrl, note);
       router.replace(`/pact/${commitment.id}`);
     } catch (submitError) {
@@ -162,22 +160,9 @@ export default function ProofScreen() {
       <FadeUp delay={100}>
         <FieldLabel text="PHOTO EVIDENCE" />
         <CTA label="CHOOSE PHOTO" variant="secondary" onPress={handlePickImage} disabled={!allowed || isSubmitting} />
-        <Text style={[TYPO.small, { textAlign: "center", marginTop: 16, marginBottom: 12 }]}>
-          OR PASTE AN UPLOADED IMAGE URL
-        </Text>
-        <InputField
-          value={imageUrl}
-          onChangeText={(value) => {
-            setSelectedDataUrl(null);
-            setPreviewUri("");
-            setImageUrl(value);
-          }}
-          placeholder="https://..."
-          keyboardType="url"
-        />
-        {(previewUri || imageUrl.trim()) ? (
+        {previewUri ? (
           <Image
-            source={{ uri: previewUri || imageUrl.trim() }}
+            source={{ uri: previewUri }}
             style={{
               width: "100%",
               height: 220,

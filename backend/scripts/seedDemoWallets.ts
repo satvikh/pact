@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { env } from "../src/lib/env.js";
-import { solanaConnection } from "../src/modules/chain/solana.service.js";
+import { solanaConnection,assertDevnet } from "../src/modules/chain/solana.service.js";
 import { upsertDemoBalance } from "../src/modules/chain/token.service.js";
 import { listWallets } from "../src/modules/wallets/wallets.repo.js";
 
@@ -61,7 +61,7 @@ const loadOrCreateServerKeypair = (): Keypair => {
 
   const keypair = Keypair.generate();
   mkdirSync(path.dirname(keypairPath), { recursive: true });
-  writeFileSync(keypairPath, JSON.stringify(Array.from(keypair.secretKey)));
+  writeFileSync(keypairPath, JSON.stringify(Array.from(keypair.secretKey)),{mode:0o600,flag:"wx"});
 
   console.log(`Created devnet mint authority keypair at ${keypairPath}`);
   console.log(`Authority public key: ${keypair.publicKey.toBase58()}`);
@@ -187,6 +187,7 @@ const mirrorBalanceToDatabase = async (
 };
 
 const main = async () => {
+  await assertDevnet();
   assertDemoEnvironment();
   const { amount, skipDbMirror } = parseArgs();
   const wallets = await listWallets();

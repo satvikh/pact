@@ -1,5 +1,6 @@
 export type WalletBalance = {
   publicKey: string;
+  tokenBalance: number;
   solBalance: number | null;
   solUsdPrice: number;
   solUsdValue: number | null;

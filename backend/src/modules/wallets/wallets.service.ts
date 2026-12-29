@@ -21,6 +21,7 @@ export const getWalletBalance = async (publicKey: string): Promise<WalletBalance
 
   return {
     publicKey: walletAddress,
+    tokenBalance: (await chainService.getUserTokenBalance(walletAddress)).amount,
     solBalance: solBalance.amount,
     solUsdPrice: solBalance.usdPrice,
     solUsdValue: solBalance.usdValue,

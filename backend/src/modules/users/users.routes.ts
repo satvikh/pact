@@ -9,8 +9,8 @@ export const registerUserRoutes = async (app: FastifyInstance) => {
   }>(
     "/users",
     { preHandler: app.authenticate },
-    async (_request, reply) => {
-      return reply.send(await listUserProfiles());
+    async (request, reply) => {
+      return reply.send(await listUserProfiles(request.currentUser!.id));
     },
   );
 };

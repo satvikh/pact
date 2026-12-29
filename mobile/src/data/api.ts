@@ -42,8 +42,8 @@ const fetchJson = async <T>(
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || `Request failed: ${response.status}`);
+    const body = await response.json().catch(()=>null);
+    throw new Error(body?.error?.message || `Request failed (${response.status})`);
   }
 
   return (await response.json()) as T;
@@ -206,12 +206,17 @@ export const createApiAdapter = (
         );
         return response.commitment;
       },
+      async changeCommitment(id, action, input) {
+        const result = await fetchJson<{commitment:CommitmentDto}>(getAccessToken,
+          `/commitments/${id}/${action}`,{method:"POST",body:JSON.stringify(input ?? {})});
+        return result.commitment;
+      },
       async resolveCommitment(commitmentId: string): Promise<CommitmentDto> {
         const response = await fetchJson<{ commitment: CommitmentDto }>(
           getAccessToken,
           `/commitments/${commitmentId}/resolve`,
           {
-            method: "POST",
+            method: "POST", body: "{}",
           },
         );
         return response.commitment;

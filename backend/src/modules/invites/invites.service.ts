@@ -1,7 +1,8 @@
+import { randomInt } from "node:crypto";
+import { supabase } from "../../lib/supabase.js";
 import { badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
 import { env } from "../../lib/env.js";
 import {
-  createCircleMember,
   findCircleMemberByCircleIdAndUserId,
   findCircleMembersByCircleId,
 } from "../circles/circle-members.repo.js";
@@ -9,7 +10,6 @@ import { findCircleById } from "../circles/circles.repo.js";
 import { findUsersByIds } from "../users/users.repo.js";
 import {
   createCircleInvite,
-  createCircleInviteAcceptance,
   findPendingCircleInvite,
   findCircleInvitePreviewByCode,
   type CircleInviteWithPreview,
@@ -22,7 +22,7 @@ import type {
 } from "./invites.types.js";
 
 const INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const INVITE_CODE_LENGTH = 4;
+const INVITE_CODE_LENGTH = 12;
 const INVITE_CODE_MAX_ATTEMPTS = 5;
 const MAX_CIRCLE_MEMBERS = 24;
 
@@ -33,7 +33,7 @@ const generateInviteCode = () => {
   let code = "";
 
   for (let index = 0; index < INVITE_CODE_LENGTH; index += 1) {
-    code += INVITE_CODE_ALPHABET[Math.floor(Math.random() * INVITE_CODE_ALPHABET.length)];
+    code += INVITE_CODE_ALPHABET[randomInt(INVITE_CODE_ALPHABET.length)];
   }
 
   return `PACT-${code}`;
@@ -195,29 +195,8 @@ export const acceptInvite = async (
 
   await assertCircleHasRoom(invite.circle_id);
 
-  try {
-    await createCircleMember({
-      circleId: invite.circle_id,
-      userId,
-      role: invite.role,
-    });
-    await createCircleInviteAcceptance({
-      inviteId: invite.id,
-      circleId: invite.circle_id,
-      userId,
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw conflict("User is already a member of this circle", {
-        circleId: invite.circle_id,
-        userId,
-      });
-    }
-
-    throw internal("Could not add user to circle", {
-      cause: error instanceof Error ? error.message : String(error),
-    });
-  }
+  const { error } = await supabase.rpc("join_circle", { inv: invite.id, actor: userId });
+  if (error) throw conflict("Invite unavailable, already joined or circle full");
 
   return {
     joined: true,

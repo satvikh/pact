@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 
 import { badRequest, type ErrorResponse, toErrorResponse } from "../../lib/errors.js";
 import {
+  changeCommitment,
   castVote,
   createCommitment,
   getCommitment,
@@ -33,6 +34,11 @@ const validationError = (error: unknown) =>
   toErrorResponse(badRequest("Request validation failed", error));
 
 export const registerCommitmentRoutes = async (app: FastifyInstance) => {
+  app.post("/commitments/:id/cancel", {preHandler:app.authenticate}, async req =>
+    changeCommitment(commitmentIdParamsSchema.parse(req.params).id,req.currentUser!.id,"cancel"));
+  app.post("/commitments/:id/edit", {preHandler:app.authenticate}, async req =>
+    changeCommitment(commitmentIdParamsSchema.parse(req.params).id,req.currentUser!.id,"edit",
+      createCommitmentBodySchema.pick({title:true,description:true,deadline:true}).parse(req.body)));
   app.post<{
     Body: CreateCommitmentBody;
     Reply: GetCommitmentResponse | ErrorResponse;

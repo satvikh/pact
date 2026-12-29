@@ -1,27 +1,24 @@
+import { createHash } from "node:crypto";
+import { supabase } from "../../lib/supabase.js";
+import { advance, reconcile, checkRpc } from "./settlement.js";
 import { chainService } from "../chain/chain.service.js";
-import { AppError, badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
+import { badRequest, conflict, forbidden, notFound } from "../../lib/errors.js";
 import { findUsersByIds } from "../users/users.repo.js";
 import { findCircleMembersByCircleId } from "../circles/circle-members.repo.js";
-import { findCircleById, updateCircleChainAddresses } from "../circles/circles.repo.js";
+import { findCircleById } from "../circles/circles.repo.js";
 import type { DbUser } from "../users/users.types.js";
 import { findWalletByUserId, findWalletsByUserIds } from "../wallets/wallets.repo.js";
 import type { DbWallet } from "../wallets/wallets.types.js";
-import { computeResolution, buildCommitmentTimeline } from "./resolution.service.js";
-import { uploadProofDataImage } from "./proof-storage.service.js";
+import { buildCommitmentTimeline } from "./resolution.service.js";
+import { signProof, uploadProofDataImage } from "./proof-storage.service.js";
 import {
-  createCommitmentRecord,
-  createCommitmentValidators,
-  deleteCommitmentById,
   findCommitmentsByIds,
   findCommitmentById,
   findCommitmentIdsByValidatorId,
   findProofByCommitmentIds,
   findValidatorsByCommitmentIds,
   findVotesByCommitmentIds,
-  insertProofSubmission,
   listCommitmentRecords,
-  updateCommitmentRecord,
-  upsertVote,
 } from "./commitment.repo.js";
 import {
   assertCanCreateCommitment,
@@ -51,42 +48,7 @@ import type {
   VoteDto,
 } from "./commitment.types.js";
 
-const mockedCircleAddress = (circleId: string): string => `mock-circle-${circleId}`;
-const mockedCircleVaultAddress = (circleId: string): string => `mock-vault-${circleId}`;
-
-const ensureCircleReadyForCommitments = async (
-  circle: NonNullable<Awaited<ReturnType<typeof findCircleById>>>,
-) => {
-  const chainConfig = chainService.getConfig();
-  const isReady =
-    circle.chain_sync_status === "synced" &&
-    Boolean(circle.onchain_circle_address) &&
-    Boolean(circle.onchain_vault_address);
-
-  if (isReady) {
-    return circle;
-  }
-
-  if (chainConfig.escrowMode === "mocked") {
-    return updateCircleChainAddresses(circle.id, {
-      onchainCircleAddress: circle.onchain_circle_address ?? mockedCircleAddress(circle.id),
-      onchainVaultAddress: circle.onchain_vault_address ?? mockedCircleVaultAddress(circle.id),
-      chainSyncStatus: "synced",
-      chainSyncError: null,
-    });
-  }
-
-  throw conflict("Circle wallet is not ready for pacts yet", {
-    circleId: circle.id,
-    chainSyncStatus: circle.chain_sync_status,
-    chainSyncError: circle.chain_sync_error,
-  });
-};
-
-const toUserSummary = (
-  user: DbUser,
-  walletsByUserId: Map<string, DbWallet>,
-): UserSummaryDto => ({
+const toUserSummary = (user: DbUser, walletsByUserId: Map<string, DbWallet>): UserSummaryDto => ({
   id: user.id,
   name: user.name,
   avatarUrl: user.avatar_url,
@@ -155,23 +117,28 @@ const buildCommitmentDto = (
   escrow: {
     mode: commitment.escrow_mode,
     reference: commitment.escrow_reference,
-    status:
-      commitment.status === "won"
-        ? "released"
-        : commitment.status === "lost"
-          ? "forfeited"
-          : commitment.escrow_reference
-            ? "locked"
-            : "not_locked",
+    status: commitment.pending ? "pending" : (commitment.escrowStatus ?? "not_locked"),
+    lockSignature: commitment.lock_signature,
+    refundSignature: commitment.refund_signature,
   },
 });
 
-const hydrateCommitments = async (
-  commitments: DbCommitment[],
-): Promise<CommitmentDto[]> => {
+const hydrateCommitments = async (commitments: DbCommitment[]): Promise<CommitmentDto[]> => {
   const commitmentIds = commitments.map((commitment) => commitment.id);
   const validators = await findValidatorsByCommitmentIds(commitmentIds);
   const proofs = await findProofByCommitmentIds(commitmentIds);
+  if (!commitmentIds.length) return [];
+  const { data, error } = await supabase
+    .from("demo_escrows")
+    .select("id,status")
+    .in("commitment_id", commitmentIds);
+  if (error) throw error;
+  for (const c of commitments) c.escrowStatus = data.find((e) => e.id === c.escrow_reference)?.status;
+  await Promise.all(
+    proofs.map(async (proof) => {
+      proof.image_url = await signProof(proof.commitment_id, proof.image_url);
+    }),
+  );
   const votes = await findVotesByCommitmentIds(commitmentIds);
   const userIds = [
     ...new Set([
@@ -182,9 +149,7 @@ const hydrateCommitments = async (
   const users = await findUsersByIds(userIds);
   const wallets = await findWalletsByUserIds(userIds);
   const walletsByUserId = new Map(wallets.map((wallet) => [wallet.user_id, wallet]));
-  const usersById = new Map(
-    users.map((user) => [user.id, toUserSummary(user, walletsByUserId)]),
-  );
+  const usersById = new Map(users.map((user) => [user.id, toUserSummary(user, walletsByUserId)]));
 
   return commitments.map((commitment) =>
     buildCommitmentDto(
@@ -218,19 +183,6 @@ export const createCommitment = async (
     throw notFound("Circle not found", { circleId: input.circleId });
   }
 
-  if (
-    chainConfig.escrowMode === "spl_token" &&
-    circle.chain_sync_status !== "synced" ||
-    (chainConfig.escrowMode === "spl_token" &&
-      (!circle.onchain_circle_address || !circle.onchain_vault_address))
-  ) {
-    throw conflict("Circle wallet is not ready for pacts yet", {
-      circleId: input.circleId,
-      chainSyncStatus: circle.chain_sync_status,
-      chainSyncError: circle.chain_sync_error,
-    });
-  }
-
   const circleMembers = await findCircleMembersByCircleId(input.circleId);
   if (!circleMembers.some((member) => member.user_id === creatorId)) {
     throw forbidden("Only circle members can create pacts in this circle", {
@@ -239,12 +191,19 @@ export const createCommitment = async (
     });
   }
 
+  if (
+    chainConfig.escrowMode === "spl_token" &&
+    (circle.chain_sync_status !== "synced" ||
+      !circle.onchain_circle_address ||
+      !circle.onchain_vault_address ||
+      circle.onchain_vault_address.startsWith("mock-"))
+  ) {
+    throw conflict("Create a new circle with a ready devnet vault");
+  }
   const circleMemberIds = new Set(circleMembers.map((member) => member.user_id));
   const validatorIds =
     input.validatorIds ??
-    circleMembers
-      .filter((member) => member.user_id !== creatorId)
-      .map((member) => member.user_id);
+    circleMembers.filter((member) => member.user_id !== creatorId).map((member) => member.user_id);
 
   const outsideCircleValidatorIds = validatorIds.filter(
     (validatorId) => !circleMemberIds.has(validatorId),
@@ -282,39 +241,28 @@ export const createCommitment = async (
     throw notFound("Creator wallet not found", { creatorId: payload.creatorId });
   }
 
-  let commitment: DbCommitment | null = null;
-
-  try {
-    commitment = await createCommitmentRecord(payload);
-    await createCommitmentValidators(commitment.id, payload.validatorIds);
-
-    if (payload.lockStake) {
-      const escrow = await chainService.lockStake({
-        commitmentId: commitment.id,
-        circleId: payload.circleId,
-        walletAddress: creatorWallet.public_key,
-        amount: payload.stakeAmount,
-      });
-      commitment = await updateCommitmentRecord(commitment.id, {
-        escrow_reference: escrow.reference,
-      });
-    }
-
-    const [dto] = await hydrateCommitments([commitment]);
-    return { commitment: dto };
-  } catch (error) {
-    if (commitment) {
-      await deleteCommitmentById(commitment.id);
-    }
-
-    if (error instanceof AppError) {
-      throw error;
-    }
-
-    throw internal("Could not create commitment", {
-      cause: error instanceof Error ? error.message : String(error),
-    });
+  const balance = await chainService.getUserTokenBalance(creatorWallet.public_key);
+  const dedupe = createHash("sha256")
+    .update(JSON.stringify({ ...payload, validatorIds: [...validatorIds].sort() }))
+    .digest("hex");
+  if (balance.amount < payload.stakeAmount) {
+    const existing = await supabase
+      .from("commitments")
+      .select("id")
+      .eq("creator_id", creatorId)
+      .eq("request_key", dedupe)
+      .maybeSingle();
+    if (existing.data) return getCommitment(existing.data.id, creatorId);
+    throw conflict("Insufficient demo token balance");
   }
+  const { data, error } = await supabase.rpc("start_pact", {
+    payload,
+    mode: chainConfig.escrowMode,
+    dedupe,
+  });
+  checkRpc(error);
+  if (chainConfig.escrowMode === "spl_token") await reconcile(data);
+  return getCommitment(data, creatorId);
 };
 
 export const listCommitments = async (
@@ -379,14 +327,9 @@ export const submitProof = async (
   const [existingProof] = await findProofByCommitmentIds([commitmentId]);
   assertCanSubmitProof(commitment, existingProof ?? null);
 
-  await insertProofSubmission({
-    commitmentId,
-    imageUrl: input.imageUrl,
-    note: input.note,
-  });
-  const updated = await updateCommitmentRecord(commitmentId, { status: "awaiting_votes" });
-
-  return getCommitment(updated.id, currentUserId);
+  await signProof(commitmentId, input.imageUrl);
+  await advance(commitmentId, "proof", currentUserId, input);
+  return getCommitment(commitmentId, currentUserId);
 };
 
 export const uploadProofImage = async (
@@ -409,56 +352,6 @@ export const uploadProofImage = async (
   });
 };
 
-/** Best-effort on-chain / demo escrow; must not block lifecycle status updates. */
-const settleEscrowForOutcome = async (
-  commitment: DbCommitment,
-  outcome: "won" | "lost",
-): Promise<void> => {
-  if (!commitment.escrow_reference) {
-    return;
-  }
-
-  try {
-    if (outcome === "won") {
-      await chainService.releaseStake({
-        commitmentId: commitment.id,
-        escrowReference: commitment.escrow_reference,
-      });
-    } else {
-      await chainService.forfeitStake({
-        commitmentId: commitment.id,
-        escrowReference: commitment.escrow_reference,
-      });
-    }
-  } catch (error) {
-    console.error("[commitments] escrow settlement failed", {
-      commitmentId: commitment.id,
-      outcome,
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
-
-const applyResolution = async (
-  commitment: DbCommitment,
-  votes: DbVote[],
-  validatorCount: number,
-): Promise<DbCommitment> => {
-  if (commitment.status === "won" || commitment.status === "lost") {
-    await settleEscrowForOutcome(commitment, commitment.status);
-    return commitment;
-  }
-
-  const result = computeResolution(votes, validatorCount);
-  if (!result.resolved || !result.status) {
-    return commitment;
-  }
-
-  const updated = await updateCommitmentRecord(commitment.id, { status: result.status });
-  await settleEscrowForOutcome(updated, result.status);
-  return updated;
-};
-
 export const castVote = async (
   commitmentId: string,
   input: CastVoteBody,
@@ -473,37 +366,25 @@ export const castVote = async (
   const votes = await findVotesByCommitmentIds([commitmentId]);
   assertCanVote(commitment, validators, votes, currentUserId);
 
-  await upsertVote({
-    commitmentId,
-    validatorId: currentUserId,
-    decision: input.decision,
-  });
-
-  const refreshedVotes = await findVotesByCommitmentIds([commitmentId]);
-  await applyResolution(commitment, refreshedVotes, validators.length);
-
+  await advance(commitmentId, "vote", currentUserId, input);
   return getCommitment(commitmentId, currentUserId);
 };
 
-export const resolveCommitment = async (
-  commitmentId: string,
-  currentUserId: string,
-): Promise<GetCommitmentResponse> => {
-  const commitment = await findCommitmentById(commitmentId);
-  if (!commitment) {
-    throw notFound("Commitment not found", { commitmentId });
-  }
+export const resolveCommitment = async (id: string, user: string) => {
+  await getCommitment(id, user);
+  await advance(id, "tick", user);
+  return getCommitment(id, user);
+};
 
-  if (commitment.status === "awaiting_proof") {
-    throw conflict("Cannot resolve before proof is submitted", {
-      status: commitment.status,
-    });
-  }
-
-  const validators = await findValidatorsByCommitmentIds([commitmentId]);
-  assertCanViewCommitment(commitment, validators, currentUserId);
-  const votes = await findVotesByCommitmentIds([commitmentId]);
-  await applyResolution(commitment, votes, validators.length);
-
-  return getCommitment(commitmentId, currentUserId);
+export const changeCommitment = async (
+  id: string,
+  user: string,
+  action: "cancel" | "edit",
+  args?: object,
+) => {
+  const c = await findCommitmentById(id);
+  if (!c) throw notFound("Commitment not found");
+  assertCommitmentCreator(c, user);
+  await advance(id, action, user, args);
+  return getCommitment(id, user);
 };

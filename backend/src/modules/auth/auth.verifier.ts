@@ -39,8 +39,8 @@ export const verifySupabaseAccessToken = async (
     throw unauthorized("Supabase token is invalid", error?.message);
   }
 
-  if (!data.user.email) {
-    throw unauthorized("Supabase profile is missing an email address");
+  if (!data.user.email || !data.user.email_confirmed_at) {
+    throw unauthorized("Supabase profile requires a confirmed email address");
   }
 
   const metadata = data.user.user_metadata as Record<string, unknown> | undefined;
