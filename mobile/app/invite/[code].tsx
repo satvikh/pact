@@ -56,36 +56,16 @@ export default function InviteScreen() {
     };
   }, [normalizedCode]);
 
-  useEffect(() => {
-    if (isAuthLoading || !isSignedIn || !invite || invite.status !== "pending" || isAccepting) {
-      return;
-    }
-
-    let cancelled = false;
-
-    const joinCircle = async () => {
-      setIsAccepting(true);
-      setError(null);
-
-      try {
-        const accepted = await acceptInvite(normalizedCode);
-        if (!cancelled) {
-          router.replace(`/circle/${accepted.circleId}` as never);
-        }
-      } catch (acceptError) {
-        if (!cancelled) {
-          setError(acceptError instanceof Error ? acceptError.message : "Could not accept invite.");
-          setIsAccepting(false);
-        }
-      }
-    };
-
-    void joinCircle();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [acceptInvite, invite, isAccepting, isAuthLoading, isSignedIn, normalizedCode, router]);
+  const joinCircle = async () => {
+    if (isAccepting || isAuthLoading) return;
+    setIsAccepting(true);
+    try {
+      const accepted = await acceptInvite(normalizedCode);
+      router.replace(`/circle/${accepted.circleId}` as never);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not accept invite.");
+    } finally { setIsAccepting(false); }
+  };
 
   if (!normalizedCode) {
     return <Redirect href="/login" />;
@@ -127,10 +107,11 @@ export default function InviteScreen() {
                 isSignedIn
                   ? isAccepting
                     ? "Joining circle..."
-                    : "You are signed in. The invite is being accepted now."
+                    : "Join to share pacts with this circle."
                   : `Sign in to join as a ${invite.role}.`
               }
             />
+            {isSignedIn && <CTA label="JOIN CIRCLE" disabled={isAccepting} onPress={joinCircle}/>}
             {!isSignedIn ? (
               <CTA
                 label="SIGN IN TO JOIN"

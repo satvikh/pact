@@ -48,6 +48,9 @@ export const schemaNotReady = (message: string, details?: unknown) =>
 export const toErrorResponse = (
   error: unknown,
 ): { statusCode: number; body: ErrorResponse } => {
+  if (typeof error === "object" && error && "code" in error && error.code === "PT409") {
+    error = conflict("Reviewer demo capacity reached. Contact the demo owner.");
+  }
   if (error instanceof AppError) {
     return {
       statusCode: error.statusCode,

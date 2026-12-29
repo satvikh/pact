@@ -21,14 +21,21 @@ export const createCommitmentBodySchema = z.object({
   circleId: z.string().uuid(),
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(1000).nullable().optional(),
-  stakeAmount: z.number().positive().max(env.MAX_DEMO_STAKE_AMOUNT),
+  stakeAmount: z
+    .number()
+    .min(0.000001)
+    .max(env.MAX_DEMO_STAKE_AMOUNT)
+    .refine((value) => Number(value.toFixed(6)) === value, "At most six decimal places"),
   tokenSymbol: z.literal(env.TOKEN_SYMBOL).default(env.TOKEN_SYMBOL),
-  tokenMintAddress: z.literal(env.SOLANA_DEMO_TOKEN_MINT).default(env.SOLANA_DEMO_TOKEN_MINT),
+  tokenMintAddress: z
+    .string()
+    .refine((address) => address === env.SOLANA_DEMO_TOKEN_MINT)
+    .default(() => env.SOLANA_DEMO_TOKEN_MINT),
   environment: environmentSchema.default(env.SOLANA_ENVIRONMENT),
   deadline: z.string().datetime(),
   proofType: proofTypeSchema.default("screenshot"),
   validatorIds: z.array(z.string().uuid()).min(1).max(23).optional(),
-  lockStake: z.boolean().default(true),
+  lockStake: z.literal(true).default(true),
 });
 
 export const listCommitmentsQuerySchema = z.object({
@@ -42,7 +49,7 @@ export const commitmentIdParamsSchema = z.object({
 });
 
 export const submitProofBodySchema = z.object({
-  imageUrl: z.string().trim().url(),
+  imageUrl: z.string().trim().max(100),
   note: z.string().trim().max(1000).nullable().optional(),
 });
 
@@ -90,6 +97,10 @@ export type DbCommitment = {
   deadline: string;
   proof_type: ProofType;
   status: CommitmentStatus;
+  escrowStatus?: string;
+  pending?: "lock" | "won" | "cancelled" | null;
+  lock_signature?: string | null;
+  refund_signature?: string | null;
   escrow_mode: CommitmentEscrowMode;
   escrow_reference: string | null;
   resolution_rule: ResolutionRule;
@@ -182,6 +193,8 @@ export type CommitmentDto = {
   timeline: TimelineEventDto[];
   escrow: {
     mode: CommitmentEscrowMode;
+    lockSignature?: string | null;
+    refundSignature?: string | null;
     reference: string | null;
     status: string;
   };

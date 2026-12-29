@@ -7,28 +7,31 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
-    "test": "powershell -Command \"$env:SUPABASE_URL='http://localhost:54321'; $env:SUPABASE_SECRET_KEY='test-secret'; $env:ESCROW_MODE='mocked'; $env:SOLANA_DEMO_TOKEN_MINT='DEMO_USDC_MOCK_MINT'; $env:SOLANA_RPC_URL='https://api.devnet.solana.com'; npx tsx --test test/*.test.ts\"",
+    "test": "node --import ./test/setup.mjs --import tsx --test test/*.test.ts",
     "dashboard:dev": "tsx scripts/generateDevDashboard.ts",
     "distribute:sol": "tsx scripts/distributeDevnetSol.ts",
     "seed:wallets": "tsx scripts/seedDemoWallets.ts",
     "test:supabase": "tsx scripts/testSupabase.ts",
-    "supabase:start": "supabase start",
-    "supabase:stop": "supabase stop",
-    "supabase:reset": "supabase db reset"
+    "supabase:start": "cd .. && supabase start",
+    "supabase:stop": "cd .. && supabase stop",
+    "supabase:reset": "cd .. && supabase db reset",
+    "integration": "node --import tsx --test --test-force-exit test/flow.integration.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
     "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.0",
     "@supabase/supabase-js": "^2.48.1",
+    "bs58": "^6.0.0",
     "dotenv": "^17.4.1",
     "fastify": "^5.2.1",
+    "tsx": "^4.19.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
-    "supabase": "^2.89.1",
-    "tsx": "^4.19.2",
+    "litesvm": "^0.3.3",
+    "playwright": "^1.66.1",
     "typescript": "^5.7.2"
   }
 }

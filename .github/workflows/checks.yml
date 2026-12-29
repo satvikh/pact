@@ -1,0 +1,35 @@
+name: Pact checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build && npm test
+        working-directory: backend
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.89.1
+      - run: supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,postgres-meta,supavisor > /dev/null
+      - run: node scripts/local.mjs && npm run integration
+        working-directory: backend
+      - run: npm ci && npx tsc --noEmit && npx expo export --platform web
+        working-directory: mobile
+      - name: Browser signup, invite, proof and both outcomes
+        run: |
+          (cd backend && npm start) > /tmp/pact-api.log 2>&1 &
+          (cd mobile && npx --yes serve@14.2.4 -s dist -l 8081) > /tmp/pact-web.log 2>&1 &
+          cd backend
+          npx playwright install --with-deps chromium
+          curl --fail --retry 10 --retry-connrefused http://localhost:5001/health
+          curl --fail --retry 10 --retry-connrefused http://localhost:8081/ -o /dev/null
+          node test/browser.mjs

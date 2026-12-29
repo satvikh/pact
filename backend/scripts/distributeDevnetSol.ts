@@ -9,7 +9,7 @@ import {
 import { z } from "zod";
 
 import { env } from "../src/lib/env.js";
-import { solanaConnection } from "../src/modules/chain/solana.service.js";
+import { solanaConnection,assertDevnet } from "../src/modules/chain/solana.service.js";
 import { keypairFromEncryptedPrivateKey } from "../src/modules/chain/wallet.service.js";
 import { listWallets } from "../src/modules/wallets/wallets.repo.js";
 
@@ -67,6 +67,7 @@ const solscanAccount = (publicKey: string) =>
   `https://solscan.io/account/${publicKey}?cluster=devnet`;
 
 const main = async () => {
+  await assertDevnet();
   assertDevnetOnly();
   const args = parseArgs();
   const sourceKeypair = await findSourceKeypair(args.from);

@@ -224,7 +224,7 @@ export const PactAuthProvider = ({
 
       if (!activeSession?.access_token) {
         throw new Error(
-          "Supabase sign-up succeeded but no session was returned. Disable email confirmation for local MVP testing or confirm the account first.",
+          "Check your email to confirm your account, then sign in.",
         );
       }
 

@@ -44,7 +44,7 @@ protected actions. Those are derived from the authenticated token on the backend
 
 ## Core Flow
 
-1. A signed-in user creates a pact and chooses 2 to 3 validators.
+1. A signed-in user creates a pact and uses the other members of a circle as validators.
 2. The backend creates or checks the user wallet and records the escrow state.
 3. The pact enters `awaiting_proof`.
 4. The creator uploads proof and optional notes.
@@ -55,86 +55,87 @@ protected actions. Those are derived from the authenticated token on the backend
 
 Resolved and cancelled commitments cannot receive more votes.
 
-## Local Setup
+## Fresh local demo
 
-Install dependencies in each package:
+Use Node 24, Docker and the Supabase CLI (tested configuration in CI, v2.89.1).
+From the repository root, use a fresh disposable database and synthetic proof only.
 
 ```bash
+supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,postgres-meta,supavisor
 cd backend
-npm install
-
-cd ../mobile
-npm install
+npm ci
+node scripts/local.mjs
+npm run build
+npm test
+npm run integration
+npm start
 ```
 
-Copy the environment examples:
+The setup helper writes ignored backend and mobile .env files once. Never replace
+the wallet encryption key for an existing database. Legacy Base64 wallets are
+unsupported. Keep old environments isolated and reconcile any existing stakes
+before retiring them.
 
-```bash
-cp backend/.env.example backend/.env
-cp mobile/.env.example mobile/.env
-```
+In another terminal run `cd mobile && npm ci && npm run web`. Open
+http://localhost:8081 in two independent browser profiles. Sign up twice. Create
+a circle under Settings, get its invite code and join from the other profile.
+Use + to stake 10 of the initial 100 mock tokens. Upload a synthetic photo and
+review from the other account. Approval returns the 10, rejection leaves 90.
+For a repeatable UI check run `npx playwright install chromium` and
+`node test/browser.mjs` from backend with both services running. Use
+`CHROMIUM_PATH` for a system Chromium. For a device, change both public service
+URLs to reachable LAN addresses.
 
-Set the Supabase values in both files. The backend needs the Supabase URL and service-role
-key. The mobile app needs the Supabase URL, anon key, and API base URL.
+## Hosted demo and devnet
 
-For local development on the same machine, the mobile API URL can be:
+Use a dedicated empty Supabase project, apply all migrations in order, set Auth
+site URL and confirmation redirects, and keep proof-evidence private. Configure
+the backend from backend/.env.example with the service key, an independent
+32-byte hex wallet key in a secret store and the exact web origin. Run npm start
+on an always-on Node host so the ten-second reconciliation loop runs. Build
+mobile with npm run build:web and serve dist with SPA fallback. Only the API
+URL, Supabase URL and public client key are needed in the Expo environment.
 
-```text
-EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:5001
-```
+Local tests disable email confirmation. For external signup with confirmation,
+configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+and test delivery to an address outside the project team. Supabase's default
+sender only reaches team members. Pre-created, controlled demo accounts can
+support a walkthrough but do not verify external signup.
 
-For Expo Go on a physical phone, use your computer's LAN IP instead:
+For SPL use an isolated database, disposable devnet fee payer and six-decimal
+test mint only. Set SOLANA_SERVER_KEYPAIR_PATH to a protected file outside
+Git. From a trusted development environment run npm run seed:wallets with a
+devnet-funded payer to create the mint. Set SOLANA_DEMO_TOKEN_MINT and
+ESCROW_MODE=spl_token on the host before creating circles. Seed the disposable
+accounts after signup with the same mint and payer, before staking. The seed
+script tops up every wallet, so never run during a demo or on a shared project.
+No HTTP funding or reset endpoints are mounted. Verify the cluster and mint via
+GET /health. Check escrow.lockSignature and escrow.refundSignature in the
+participant response on Solana Explorer with cluster=devnet. A forfeit leaves
+tokens in the circle vault, so there is only the original lock receipt.
 
-```text
-EXPO_PUBLIC_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:5001
-```
+For a short, unverified reviewer demo only, use an empty project with Confirm
+email off, disposable addresses and synthetic proof. Apply
+`backend/scripts/reviewer-limits.sql` once before enabling
+`PACT_REVIEWER_DEMO=yes` on the SPL backend. This caps the demo at 24 wallets,
+14 circles and 200 pacts. Reserve rent for 38 token accounts and fees for 24
+one-signer transactions and 400 two-signer transfers, plus a safety margin.
+Store the disposable payer JSON as the backend secret
+`SOLANA_SERVER_KEYPAIR_JSON` instead of a file on ephemeral hosts. The first
+balance lookup creates the wallet's token account and mints 100 test tokens in
+one transaction. Existing accounts never receive automatic top-ups.
+Set `EXPO_PUBLIC_REVIEWER_DEMO=yes` for the signup notice. Export with
+`npx expo export --platform web --clear` after changing any Expo settings.
 
-`127.0.0.1` on a phone points at the phone itself, not your computer.
-
-## Running The App
-
-Start the backend:
-
-```bash
-cd backend
-npm run dev
-```
-
-Start the mobile app:
-
-```bash
-cd mobile
-npm run start
-```
-
-Useful mobile targets:
-
-```bash
-npm run ios
-npm run android
-npm run web
-```
-
-If the Expo QR code does not open on a phone, make sure the phone and computer are on the
-same network, the Metro URL is reachable from the phone, and the mobile API base URL uses
-the computer's LAN IP.
-
-## Supabase
-
-The `supabase/` folder contains the local configuration and migrations for users, wallets,
-circles, invites, commitments, proofs, votes, and storage.
-
-Backend scripts:
-
-```bash
-cd backend
-npm run supabase:start
-npm run supabase:reset
-npm run supabase:stop
-```
-
-Use `supabase db reset` through the package script when you want to rebuild local schema
-from migrations.
+The creator can edit or cancel for a refund before the deadline and before proof.
+Missed proof or a fully voted tie forfeits. With incomplete voting and no
+majority the stake is refunded 24 hours after the proof deadline. Identical
+creation payloads with the same validators reuse the original pact. Pending
+transfers retry the same signed bytes. A finalized error cancels a failed lock
+or permits another refund attempt. If an expired signature cannot be found,
+the transaction stays pending for operator review. Verify signature history
+and balances with an archival RPC before any intervention. Never reset the
+database or send a replacement on an ambiguous result.
 
 ## Backend API
 
@@ -160,45 +161,42 @@ Authenticated:
 - `POST /commitments/:id/submit-proof`
 - `POST /commitments/:id/votes`
 - `POST /commitments/:id/resolve`
+- `POST /commitments/:id/cancel`
+- `POST /commitments/:id/edit`
 
 The mobile app should not need to call `POST /commitments/:id/resolve` for normal voting.
 Casting a vote already triggers automatic resolution when the result is mathematically
 decided.
 
-## Development Checks
+## Verification
 
-Type-check the mobile app:
+Backend npm test runs unit tests. npm run integration uses local Supabase with
+separate Auth users, real Storage and Postgres, and runs both mocked escrow
+and SPL transactions in LiteSVM. The latter simulates RPC loss and does not
+produce devnet receipts. For Expo run npx tsc --noEmit and npm run build:web.
+
+### Real devnet check
+
+Use the disposable local Supabase setup above. Stop the API before running the
+suite. From backend, point SOLANA_SERVER_KEYPAIR_PATH at a protected file
+outside the repository. The seed command creates a disposable payer if needed,
+prints its public address and checks the live rent and fee budget. Fund **only
+the public address** using a [devnet faucet](https://solana.com/developers/cookbook/development/airdrops-and-faucets).
+The public RPC no longer offers airdrops.
+
+With the placeholder mint and mock default still in the local environment, run
+`npm run seed:wallets -- --mint-only`. This creates the mint without updating
+.env or topping up any wallets. Keep the same payer and use the printed mint
+address in the next command.
 
 ```bash
-cd mobile
-npm exec -- tsc --noEmit
+SOLANA_DEMO_TOKEN_MINT='paste-the-printed-mint-address' ESCROW_MODE=spl_token PACT_RUN_DEVNET=yes npm run integration
 ```
 
-Type-check the backend:
-
-```bash
-cd backend
-npm exec -- tsc --noEmit
-```
-
-Run backend tests on macOS/Linux:
-
-```bash
-cd backend
-SUPABASE_URL='http://localhost:54321' \
-SUPABASE_SECRET_KEY='test-secret' \
-ESCROW_MODE='mocked' \
-SOLANA_DEMO_TOKEN_MINT='DEMO_USDC_MOCK_MINT' \
-SOLANA_RPC_URL='https://api.devnet.solana.com' \
-npx tsx --test test/*.test.ts
-```
-
-The `npm test` script currently uses PowerShell syntax.
-
-## Notes
-
-- Proof images are uploaded as base64 data URLs and stored through Supabase Storage.
-- The proof upload route has a larger request body limit to account for base64 expansion.
-- Escrow can run in mocked mode locally or be configured for SPL token movement.
-- Expiration-based resolution should be run by a backend scheduler or maintenance job;
-  majority vote resolution happens when a vote is cast.
+The test creates four local identities and funds only the new creator with
+100 test tokens. It prints public receipts for six locks and three returns.
+The final balances should be 70 in the creator account and 30 in the vault.
+The first run needs rent for the mint and two token accounts, the payer's
+rent reserve, and fees for 21 signatures. Quotes are in lamports and are
+checked separately before mint creation and before funding the creator.
+Never run against a shared database or use any real funds.

@@ -18,6 +18,10 @@ export const createWallet = async (input: CreateWalletInput): Promise<DbWallet> 
     .select("id,user_id,public_key,encrypted_private_key,created_at")
     .single();
 
+  if (error?.code==="23505") {
+    const existing = await findWalletByUserId(input.userId);
+    if(existing) return existing;
+  }
   if (error) {
     throw error;
   }

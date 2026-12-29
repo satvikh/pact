@@ -13,7 +13,7 @@ export default function LoginPage() {
 
   if (isSignedIn) {
     const nextHref =
-      typeof redirectTo === "string" && redirectTo.startsWith("/") ? redirectTo : "/(tabs)";
+      typeof redirectTo === "string" && /^\/invite\/PACT-[A-Z0-9]{12}$/.test(redirectTo) ? redirectTo : "/(tabs)";
     return <Redirect href={nextHref} />;
   }
 

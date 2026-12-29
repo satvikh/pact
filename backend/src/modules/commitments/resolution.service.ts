@@ -13,8 +13,7 @@ export type ResolutionResult = {
   reason: "majority_approval" | "majority_rejection" | "all_votes_in" | "pending";
 };
 
-const majorityThreshold = (validatorCount: number): number =>
-  Math.floor(validatorCount / 2) + 1;
+const majorityThreshold = (validatorCount: number): number => Math.floor(validatorCount / 2) + 1;
 
 export const computeResolution = (
   votes: Pick<DbVote, "decision">[],
@@ -80,11 +79,16 @@ export const buildCommitmentTimeline = (
     });
   }
 
-  if (commitment.status === "won" || commitment.status === "lost") {
+  if (["won", "lost", "cancelled"].includes(commitment.status)) {
     events.push({
       type: "resolved",
       at: commitment.updated_at,
-      label: commitment.status === "won" ? "Stake returned" : "Stake forfeited",
+      label:
+        commitment.escrowStatus === "released"
+          ? "Stake returned"
+          : commitment.escrowStatus === "forfeited"
+            ? "Stake forfeited"
+            : "Escrow unconfirmed",
     });
   }
 

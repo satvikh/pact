@@ -52,6 +52,7 @@ const toCircleDto = (circle: DbCircle, members: DbCircleMember[]): CircleDto => 
 });
 
 const validateCreateCircleBusinessRules = (input: CreateCircleBody) => {
+  if (input.members?.length) throw badRequest("Members must join by invitation");
   const memberUserIds = input.members?.map((member) => member.userId) ?? [];
   const uniqueMemberUserIds = new Set(memberUserIds);
 
@@ -128,7 +129,7 @@ export const createCircleWithMembers = async (
       circle = await updateCircleChainSyncStatus(circle.id, {
         chainSyncStatus: "failed",
         chainSyncError:
-          chainError instanceof Error ? chainError.message : String(chainError),
+          "Circle vault setup failed",
       });
     }
 

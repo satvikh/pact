@@ -30,6 +30,7 @@ type AppDataContextValue = {
   submitProof: (commitmentId: string, imageUrl: string, note: string) => Promise<CommitmentDto>;
   uploadProofImage: (commitmentId: string, dataUrl: string) => Promise<string>;
   castVote: (commitmentId: string, decision: "approve" | "reject") => Promise<CommitmentDto>;
+  cancelPact: (id: string) => Promise<void>;
   resolveCommitment: (commitmentId: string) => Promise<CommitmentDto>;
   createCircle: (input: CreateCircleInput) => Promise<CircleDto>;
   createCircleInvite: (circleId: string) => Promise<CircleInviteDto>;
@@ -47,10 +48,7 @@ const sortCommitments = (commitments: CommitmentDto[]): CommitmentDto[] =>
 
 const WALLET_REFRESH_INTERVAL_MS = 15_000;
 
-const mergePeople = (
-  session: CurrentUserContext,
-  commitments: CommitmentDto[],
-): UserDto[] => {
+const mergePeople = (session: CurrentUserContext, commitments: CommitmentDto[]): UserDto[] => {
   const people = new Map<string, UserDto>();
 
   for (const person of session.people) {
@@ -89,6 +87,12 @@ const mergePeople = (
 };
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
+  // Discard stale responses and signed proof URLs when the account changes.
+  const { session } = usePactAuth();
+  return <AccountData key={session?.user.id ?? "signed-out"}>{children}</AccountData>;
+}
+
+function AccountData({ children }: { children: React.ReactNode }) {
   const { getAccessToken, isLoading: isAuthLoading, isSignedIn } = usePactAuth();
   const adapter: DataSourceAdapter = useMemo(() => createApiAdapter(getAccessToken), [getAccessToken]);
   const [isLoading, setIsLoading] = useState(true);
@@ -98,30 +102,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [wallet, setWallet] = useState<WalletDto | null>(null);
   const [circles, setCircles] = useState<CircleDto[]>([]);
   const [commitments, setCommitments] = useState<CommitmentDto[]>([]);
-  const [commitmentDrafts, setCommitmentDrafts] = useState<Record<string, UpdateCommitmentDetailsInput>>({});
-
-  const applyDrafts = useCallback(
-    (items: CommitmentDto[]): CommitmentDto[] =>
-      items.map((commitment) => {
-        const draft = commitmentDrafts[commitment.id];
-        if (!draft) {
-          return commitment;
-        }
-
-        return {
-          ...commitment,
-          title: draft.title,
-          description: draft.description || null,
-          deadline: draft.deadline,
-          updatedAt: new Date().toISOString(),
-        };
-      }),
-    [commitmentDrafts],
-  );
-
   const refreshWallet = useCallback(async (): Promise<void> => {
     const walletResponse = await adapter.wallet.getWallet();
     setWallet(walletResponse);
+    const latest = await adapter.commitments.listCommitments({ scope: "all" });
+    setCommitments(sortCommitments(latest));
   }, [adapter]);
 
   const loadState = useCallback(async (): Promise<void> => {
@@ -136,7 +121,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         adapter.commitments.listCommitments({ scope: "all" }),
       ]);
 
-      const commitmentList = sortCommitments(applyDrafts(commitmentsResponse));
+      const commitmentList = sortCommitments(commitmentsResponse);
       setCurrentUser(session.currentUser);
       setPeople(mergePeople(session, commitmentList));
       setWallet(walletResponse);
@@ -162,7 +147,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setWallet(null);
       setCircles([]);
       setCommitments([]);
-      setCommitmentDrafts({});
+
       return;
     }
 
@@ -242,10 +227,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return updated;
   };
 
-  const uploadProofImage = async (
-    commitmentId: string,
-    dataUrl: string,
-  ): Promise<string> => {
+  const uploadProofImage = async (commitmentId: string, dataUrl: string): Promise<string> => {
     const uploaded = await adapter.commitments.uploadProofImage(commitmentId, {
       dataUrl,
     });
@@ -279,34 +261,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       deadline: input.deadline,
     };
 
-    let updatedCommitment: CommitmentDto | null = null;
-    setCommitmentDrafts((current) => ({
-      ...current,
-      [commitmentId]: normalized,
-    }));
-    setCommitments((current) =>
-      sortCommitments(
-        current.map((commitment) => {
-          if (commitment.id !== commitmentId) {
-            return commitment;
-          }
-
-          updatedCommitment = {
-            ...commitment,
-            title: normalized.title,
-            description: normalized.description || null,
-            deadline: normalized.deadline,
-            updatedAt: new Date().toISOString(),
-          };
-          return updatedCommitment;
-        }),
-      ),
+    const updatedCommitment = await adapter.commitments.changeCommitment(
+      commitmentId,
+      "edit",
+      normalized,
     );
-
-    if (!updatedCommitment) {
-      throw new Error("Commitment not found");
-    }
-
+    await loadState();
     return updatedCommitment;
   };
 
@@ -330,6 +290,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         submitProof,
         uploadProofImage,
         castVote,
+        cancelPact: async (id) => {
+          await adapter.commitments.changeCommitment(id, "cancel");
+          await loadState();
+        },
         resolveCommitment,
         updateCommitmentDetails,
       }}

@@ -47,10 +47,10 @@ export default function HomeScreen() {
     : 0;
 
   const liveWalletUsdValue =
-    wallet?.solUsdValue !== null && wallet?.solUsdValue !== undefined
-      ? formatCurrency(wallet.solUsdValue)
+    wallet?.tokenBalance !== null && wallet?.tokenBalance !== undefined
+      ? formatCurrency(wallet.tokenBalance)
       : "—";
-  const liveWalletBalance = wallet ? formatSolBalance(wallet.solBalance) : null;
+  const liveWalletBalance = wallet ? "DEMO USDC · TEST ONLY" : null;
 
   const today = new Date();
   const dateStr = today

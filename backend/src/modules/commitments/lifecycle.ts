@@ -26,11 +26,13 @@ export const assertCanCreateCommitment = (input: CreateCommitmentInput): void =>
   }
 };
 
-export const canSubmitProof = (
-  commitment: DbCommitment,
-  proof: DbProofSubmission | null,
-): boolean => {
-  return commitment.status === "awaiting_proof" && !proof;
+export const canSubmitProof = (commitment: DbCommitment, proof: DbProofSubmission | null): boolean => {
+  return (
+    !commitment.pending &&
+    Date.parse(commitment.deadline) > Date.now() &&
+    commitment.status === "awaiting_proof" &&
+    !proof
+  );
 };
 
 export const assertCanSubmitProof = (
@@ -67,10 +69,7 @@ export const assertCanViewCommitment = (
   }
 };
 
-export const assertCommitmentCreator = (
-  commitment: DbCommitment,
-  userId: string,
-): void => {
+export const assertCommitmentCreator = (commitment: DbCommitment, userId: string): void => {
   if (commitment.creator_id !== userId) {
     throw forbidden("Only the commitment creator can perform this action", {
       commitmentId: commitment.id,
@@ -88,7 +87,13 @@ export const canVote = (
   const assigned = validators.some((validator) => validator.validator_id === validatorId);
   const hasVoted = votes.some((vote) => vote.validator_id === validatorId);
 
-  return commitment.status === "awaiting_votes" && assigned && !hasVoted;
+  return (
+    !commitment.pending &&
+    Date.parse(commitment.deadline) + 86400000 > Date.now() &&
+    commitment.status === "awaiting_votes" &&
+    assigned &&
+    !hasVoted
+  );
 };
 
 export const assertCanVote = (
@@ -103,7 +108,11 @@ export const assertCanVote = (
     });
   }
 
-  if (commitment.status !== "awaiting_votes") {
+  if (
+    commitment.pending ||
+    Date.parse(commitment.deadline) + 86400000 <= Date.now() ||
+    commitment.status !== "awaiting_votes"
+  ) {
     throw conflict("Votes cannot be cast before proof submission", {
       status: commitment.status,
     });

@@ -42,6 +42,7 @@ export interface CommitmentsGateway {
   ): Promise<UploadProofImageResponse>;
   submitProof(commitmentId: string, input: SubmitProofInput): Promise<CommitmentDto>;
   castVote(commitmentId: string, input: CastVoteInput): Promise<CommitmentDto>;
+  changeCommitment(id:string,action:"edit"|"cancel",input?:object): Promise<CommitmentDto>;
   resolveCommitment(commitmentId: string): Promise<CommitmentDto>;
 }
 

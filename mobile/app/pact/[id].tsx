@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, View, Text, ScrollView } from "react-native";
+import { Image, Linking, View, Text, ScrollView } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OB, TYPO } from "../../src/theme/obsidian";
@@ -31,11 +31,17 @@ import {
   getValidatorStatus,
 } from "../../src/data/selectors";
 
+function calendarDate(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
 export default function DetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { currentUser, getCommitment, updateCommitmentDetails } = useAppData();
+  const { currentUser, getCommitment, cancelPact, updateCommitmentDetails } = useAppData();
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -75,7 +81,7 @@ export default function DetailScreen() {
     setEditError(null);
     setEditTitle(commitment.title);
     setEditDescription(commitment.description ?? "");
-    setEditDeadline(commitment.deadline.slice(0, 10));
+    setEditDeadline(calendarDate(new Date(commitment.deadline)));
     setIsEditing(true);
   };
 
@@ -92,8 +98,10 @@ export default function DetailScreen() {
       return;
     }
 
-    const parsedDeadline = new Date(`${editDeadline}T23:59:59`);
-    if (Number.isNaN(parsedDeadline.getTime())) {
+    const parsedDeadline = new Date(commitment.deadline);
+    const [year, month, day] = editDeadline.split("-").map(Number);
+    if (calendarDate(parsedDeadline) !== editDeadline) parsedDeadline.setFullYear(year, month - 1, day);
+    if (!Number.isFinite(parsedDeadline.getTime()) || calendarDate(parsedDeadline) !== editDeadline) {
       setEditError("Choose a valid deadline date.");
       return;
     }
@@ -161,7 +169,7 @@ export default function DetailScreen() {
               />
               <FieldLabel text="EDIT DEADLINE" rightElement={<Text style={TYPO.small}>YYYY-MM-DD</Text>} />
               <InputField value={editDeadline} onChangeText={setEditDeadline} placeholder="2026-04-15" />
-              <RuleBox text="Stake amount and validators stay locked in this pass. Only title, description, and deadline can change before voting starts." />
+              <RuleBox text="You can edit the title, description and date before proof is due or submitted. The original local time stays the same." />
               {editError ? <NoticeCard title="Could not save edit" body={editError} /> : null}
               <View style={{ gap: 12, marginTop: 4 }}>
                 <CTA label="SAVE CHANGES" onPress={handleSaveEdit} disabled={isSavingEdit} />
@@ -170,6 +178,13 @@ export default function DetailScreen() {
             </View>
           ) : (
             <View style={{ marginBottom: 24 }}>
+              {editError ? <NoticeCard title="Could not cancel" body={editError}/> : null}
+              <CTA label={confirmCancel ? "CONFIRM CANCELLATION" : "CANCEL PACT & REFUND"} variant="secondary" onPress={async ()=>{
+                if (!confirmCancel) return setConfirmCancel(true);
+                try { await cancelPact(commitment.id); }
+                catch (error) { setEditError(error instanceof Error ? error.message : "Retry cancellation"); }
+                finally { setConfirmCancel(false); }
+              }} />
               <CTA label="EDIT DETAILS" variant="secondary" onPress={startEditing} />
             </View>
           )}
@@ -188,7 +203,7 @@ export default function DetailScreen() {
           </View>
         </View>
         <RuleBox
-          text={`${Math.floor(commitment.validators.length / 2) + 1} of ${commitment.validators.length} validators must approve. Rejections: ${rejections}.`}
+          text={`${Math.floor(commitment.validators.length / 2) + 1} of ${commitment.validators.length} validators must approve. Rejections: ${rejections}. Missed proof or a full tie forfeits the stake. If votes are missing and neither side has a majority 24 hours after the deadline, the stake is refunded.`}
         />
       </FadeUp>
 
@@ -236,20 +251,27 @@ export default function DetailScreen() {
             />
             <NoticeCard
               title="Photo evidence submitted"
-              body={commitment.proof.note ?? "Evidence uploaded and waiting for validator decisions."}
+              body={commitment.proof.note ?? "Evidence uploaded."}
             />
           </View>
         ) : null}
-        {lifecycleStatus === "won" || lifecycleStatus === "lost" ? (
-          <View style={{ marginBottom: 20 }}>
-            <NoticeCard
-              title={lifecycleStatus === "won" ? "Commitment complete" : "Commitment lost"}
-              body={
-                lifecycleStatus === "won"
-                  ? `Escrow status: ${commitment.escrow.status}. Funds are marked as released.`
-                  : `Escrow status: ${commitment.escrow.status}. Stake is marked as forfeited.`
-              }
-            />
+        <NoticeCard title={status.label} body={`Demo escrow · ${commitment.escrow.status.replace("_"," ")}`} />
+        {commitment.escrow.mode === "spl_token" && commitment.environment === "devnet" ? (
+          <View style={{ gap: 8, marginTop: 8 }}>
+            {[
+              ["STAKE", commitment.escrow.lockSignature],
+              ["REFUND", commitment.escrow.refundSignature],
+            ].map(([action, signature]) => signature ? (
+              <Text key={action} accessibilityRole="link" style={[TYPO.label, { color: OB.accent }]}
+                onPress={() => {
+                  setReceiptError(false);
+                  void Linking.openURL(`https://explorer.solana.com/tx/${encodeURIComponent(signature)}?cluster=devnet`)
+                    .catch(() => setReceiptError(true));
+                }}>
+                {action} RECEIPT ON DEVNET
+              </Text>
+            ) : null)}
+            {receiptError ? <Text style={TYPO.small}>Could not open Solana Explorer.</Text> : null}
           </View>
         ) : null}
         <View style={{ gap: 12, marginTop: 8 }}>

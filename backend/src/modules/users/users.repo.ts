@@ -82,6 +82,10 @@ export const createUser = async (input: CreateUserInput): Promise<DbUser> => {
     .select(userColumns)
     .single();
 
+  if (error?.code==="23505") {
+    const existing = await findUserBySupabaseAuthUserId(input.supabaseAuthUserId);
+    if(existing) return existing;
+  }
   if (error) {
     throw error;
   }
@@ -98,6 +102,7 @@ export const attachSupabaseAuthUserIdToUser = async (
     .update({
       supabase_auth_user_id: supabaseAuthUserId,
     })
+    .is("supabase_auth_user_id",null)
     .eq("id", userId)
     .select(userColumns)
     .single();

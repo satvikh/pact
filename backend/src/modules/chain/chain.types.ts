@@ -27,13 +27,6 @@ export type SolBalance = {
   environment: ChainEnvironment;
 };
 
-export type LockStakeParams = {
-  commitmentId: string;
-  circleId?: string | null;
-  walletAddress: string;
-  amount: number;
-};
-
 export type CreateCircleOnChainParams = {
   circleId: string;
   creatorWalletAddress: string;
@@ -45,24 +38,6 @@ export type CircleChainRecord = {
   vaultAddress: string;
   environment: ChainEnvironment;
   mode: EscrowMode;
-};
-
-export type EscrowActionParams = {
-  escrowReference: string;
-  commitmentId: string;
-};
-
-export type EscrowStatus = {
-  reference: string;
-  commitmentId: string;
-  status: "locked" | "released" | "forfeited";
-  amount: number;
-  tokenSymbol: DemoTokenSymbol;
-  tokenMintAddress: string;
-  environment: ChainEnvironment;
-  mode: EscrowMode;
-  walletAddress: string;
-  circleId: string | null;
 };
 
 export type ChainHealth = {
@@ -79,10 +54,5 @@ export interface ChainService {
   getUserTokenBalance(walletAddress: string): Promise<TokenBalance>;
   getUserSolBalance(walletAddress: string): Promise<SolBalance>;
   ensureUserTokenAccount(walletAddress: string): Promise<TokenBalance>;
-  fundDemoWallet(walletAddress: string, amount: number): Promise<TokenBalance>;
   createCircleRecord(params: CreateCircleOnChainParams): Promise<CircleChainRecord>;
-  lockStake(params: LockStakeParams): Promise<EscrowStatus>;
-  releaseStake(params: EscrowActionParams): Promise<EscrowStatus>;
-  forfeitStake(params: EscrowActionParams): Promise<EscrowStatus>;
-  getEscrowStatus(reference: string): Promise<EscrowStatus | null>;
 }

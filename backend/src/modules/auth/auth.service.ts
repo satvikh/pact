@@ -63,7 +63,7 @@ export const createAuthenticatedUserResolver = (deps: ResolverDependencies) => {
           });
         }
 
-        user = await deps.attachSupabaseAuthUserIdToUser(emailMatch.id, profile.id);
+        user = emailMatch.supabase_auth_user_id === profile.id ? emailMatch : await deps.attachSupabaseAuthUserIdToUser(emailMatch.id, profile.id);
       } else {
         user = await deps.createUser({
           supabaseAuthUserId: profile.id,
