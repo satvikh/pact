@@ -1,7 +1,6 @@
 import {
   getAccount,
   getAssociatedTokenAddress,
-  getOrCreateAssociatedTokenAccount,
   TokenAccountNotFoundError,
   getMint,
 } from "@solana/spl-token";
@@ -202,22 +201,17 @@ export class DemoChainService implements ChainService {
       };
     }
 
-    parseSolanaPublicKey(params.creatorWalletAddress);
-    const payer = getServerKeypair();
-    const mint = getMintPublicKey();
-    const circleOwner = parseSolanaPublicKey(circleWallet.public_key);
-    const vaultTokenAccount = await getOrCreateAssociatedTokenAccount(
-      solanaConnection,
-      payer,
-      mint,
-      circleOwner,
+    // Derive the address now. Pay ATA rent only inside a funded stake transaction.
+    const vaultTokenAccount = await getAssociatedTokenAddress(
+      getMintPublicKey(),
+      parseSolanaPublicKey(circleWallet.public_key),
     );
-    await updateCircleWalletVault(params.circleId, vaultTokenAccount.address.toBase58());
+    await updateCircleWalletVault(params.circleId, vaultTokenAccount.toBase58());
 
     return {
       circleId: params.circleId,
       circleAddress: circleWallet.public_key,
-      vaultAddress: vaultTokenAccount.address.toBase58(),
+      vaultAddress: vaultTokenAccount.toBase58(),
       environment: env.SOLANA_ENVIRONMENT,
       mode: env.ESCROW_MODE,
     };

@@ -155,3 +155,10 @@ Backend npm test runs unit tests. npm run integration uses local Supabase with
 separate Auth users, real Storage and Postgres, and runs both mocked escrow
 and SPL transactions in LiteSVM. The latter simulates RPC loss and does not
 produce devnet receipts. For Expo run npx tsc --noEmit and npm run build:web.
+
+To repeat the integration suite on **real devnet** instead, stop the local
+API first, use a fresh local Supabase instance, configure the funded payer
+and mint above, then run `PACT_RUN_DEVNET=yes npm run integration` from backend.
+It funds only the new synthetic creator, prints public Explorer links and
+checks the final vault balance. This opt-in test spends devnet SOL for rent
+and fees. Do not run on a shared database.

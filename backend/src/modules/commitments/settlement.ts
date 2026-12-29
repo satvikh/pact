@@ -1,4 +1,8 @@
-import { createTransferCheckedInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import {
+  createAssociatedTokenAccountIdempotentInstruction,
+  createTransferCheckedInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import bs58 from "bs58";
 import { env } from "../../lib/env.js";
@@ -39,6 +43,12 @@ async function prepare(c: DbCommitment): Promise<Journal> {
       programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
       data: Buffer.from(c.id + "/" + c.pending),
     }),
+    createAssociatedTokenAccountIdempotentInstruction(
+      payer.publicKey,
+      locking ? vault : account,
+      new PublicKey(locking ? circle.public_key : user.public_key),
+      mint,
+    ),
     createTransferCheckedInstruction(
       locking ? account : vault,
       mint,
@@ -71,6 +81,17 @@ async function transfer(pid: string) {
 
   let tx = c.signed_tx;
   if (!tx) {
+    if (c.pending === "lock" && Date.parse(c.deadline) <= Date.now()) {
+      // No signed bytes exist, so no worker can have broadcast this lock.
+      const { error } = await supabase
+        .from("commitments")
+        .update({ status: "cancelled", pending: null })
+        .eq("id", pid)
+        .eq("pending", "lock")
+        .is("signed_tx", null);
+      if (error) throw error;
+      return;
+    }
     tx = await prepare(c);
     const saved = await supabase
       .from("commitments")

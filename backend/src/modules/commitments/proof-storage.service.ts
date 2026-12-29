@@ -35,20 +35,18 @@ export const uploadProofDataImage = async (input: {
   }
 
   const matches = {
-    "image/png": bytes.subarray(0,8).toString("hex")==="89504e470d0a1a0a",
-    "image/jpeg": bytes.subarray(0,3).toString("hex")==="ffd8ff",
-    "image/webp": bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP",
-    "image/heic": bytes.toString("ascii",4,8)==="ftyp",
+    "image/png": bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a",
+    "image/jpeg": bytes.subarray(0, 3).toString("hex") === "ffd8ff",
+    "image/webp": bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP",
+    "image/heic": bytes.toString("ascii", 4, 8) === "ftyp",
   };
-  if(!matches[contentType as keyof typeof matches]) throw badRequest("Invalid image format");
+  if (!matches[contentType as keyof typeof matches]) throw badRequest("Invalid image format");
   const extension = extensionByContentType[contentType];
   const storagePath = `${input.commitmentId}/${randomUUID()}.${extension}`;
-  const { error } = await supabase.storage
-    .from(env.PROOF_STORAGE_BUCKET)
-    .upload(storagePath, bytes, {
-      contentType,
-      upsert: false,
-    });
+  const { error } = await supabase.storage.from(env.PROOF_STORAGE_BUCKET).upload(storagePath, bytes, {
+    contentType,
+    upsert: false,
+  });
 
   if (error) {
     throw internal("Could not upload proof image", {
@@ -61,10 +59,15 @@ export const uploadProofDataImage = async (input: {
 };
 
 export const signProof = async (id: string, path: string) => {
-  if (!path.startsWith(id + "/") || !/^[a-f0-9-]{36}\.(png|webp|jpg|heic)$/.test(path.slice(id.length+1))) {
+  if (
+    !path.startsWith(id + "/") ||
+    !/^[a-f0-9-]{36}\.(png|webp|jpg|heic)$/.test(path.slice(id.length + 1))
+  ) {
     throw badRequest("Use a photo uploaded to this pact");
   }
-  const { data, error } = await supabase.storage.from(env.PROOF_STORAGE_BUCKET).createSignedUrl(path, 300);
+  const { data, error } = await supabase.storage
+    .from(env.PROOF_STORAGE_BUCKET)
+    .createSignedUrl(path, 300);
   if (error) throw badRequest("Uploaded proof is unavailable");
   return data.signedUrl;
 };

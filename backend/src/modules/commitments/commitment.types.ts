@@ -21,7 +21,11 @@ export const createCommitmentBodySchema = z.object({
   circleId: z.string().uuid(),
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(1000).nullable().optional(),
-  stakeAmount: z.number().min(0.000001).max(env.MAX_DEMO_STAKE_AMOUNT).refine(value => Number(value.toFixed(6)) === value, "At most six decimal places"),
+  stakeAmount: z
+    .number()
+    .min(0.000001)
+    .max(env.MAX_DEMO_STAKE_AMOUNT)
+    .refine((value) => Number(value.toFixed(6)) === value, "At most six decimal places"),
   tokenSymbol: z.literal(env.TOKEN_SYMBOL).default(env.TOKEN_SYMBOL),
   tokenMintAddress: z.literal(env.SOLANA_DEMO_TOKEN_MINT).default(env.SOLANA_DEMO_TOKEN_MINT),
   environment: environmentSchema.default(env.SOLANA_ENVIRONMENT),

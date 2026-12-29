@@ -23,7 +23,8 @@ export async function setupSvm() {
   Object.assign(rpc, {
     getGenesisHash: async () => "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
     getBalance: async () => 0,
-    getMinimumBalanceForRentExemption: async (size: number) => Number(svm.minimumBalanceForRentExemption(BigInt(size))),
+    getMinimumBalanceForRentExemption: async (size: number) =>
+      Number(svm.minimumBalanceForRentExemption(BigInt(size))),
     getBlockHeight: async () => 1,
     getLatestBlockhash: async () => ({ blockhash: svm.latestBlockhash(), lastValidBlockHeight: 150 }),
     getAccountInfo: async (key: PublicKey) => {

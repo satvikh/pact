@@ -42,7 +42,7 @@ const fetchJson = async <T>(
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(()=>null);
+    const body = await response.json().catch(() => null);
     throw new Error(body?.error?.message || `Request failed (${response.status})`);
   }
 
@@ -52,22 +52,18 @@ const fetchJson = async <T>(
 export const fetchInvitePreviewPublic = async (code: string): Promise<InvitePreviewDto> => {
   const response = await fetch(`${apiBaseUrl}/invites/${encodeURIComponent(code)}`);
   const body = (await response.json().catch(() => null)) as
-    | InvitePreviewDto
-    | { error?: { message?: string } }
-    | null;
+    InvitePreviewDto | { error?: { message?: string } } | null;
 
   if (!response.ok) {
     throw new Error(
-      body && "error" in body ? body.error?.message ?? "Invite not found" : "Invite not found",
+      body && "error" in body ? (body.error?.message ?? "Invite not found") : "Invite not found",
     );
   }
 
   return body as InvitePreviewDto;
 };
 
-export const createApiAdapter = (
-  getAccessToken: () => Promise<string>,
-): DataSourceAdapter => {
+export const createApiAdapter = (getAccessToken: () => Promise<string>): DataSourceAdapter => {
   return {
     session: {
       async getCurrentUserContext(): Promise<CurrentUserContext> {
@@ -93,10 +89,7 @@ export const createApiAdapter = (
         return response.circles;
       },
       async getCircle(circleId: string): Promise<CircleDto> {
-        const response = await fetchJson<{ circle: CircleDto }>(
-          getAccessToken,
-          `/circles/${circleId}`,
-        );
+        const response = await fetchJson<{ circle: CircleDto }>(getAccessToken, `/circles/${circleId}`);
         return response.circle;
       },
       async createCircle(input: CreateCircleInput): Promise<CircleDto> {
@@ -158,14 +151,10 @@ export const createApiAdapter = (
         return response.commitment;
       },
       async createCommitment(input: CreateCommitmentInput): Promise<CommitmentDto> {
-        const response = await fetchJson<{ commitment: CommitmentDto }>(
-          getAccessToken,
-          "/commitments",
-          {
-            method: "POST",
-            body: JSON.stringify(input),
-          },
-        );
+        const response = await fetchJson<{ commitment: CommitmentDto }>(getAccessToken, "/commitments", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
         return response.commitment;
       },
       async uploadProofImage(
@@ -181,10 +170,7 @@ export const createApiAdapter = (
           },
         );
       },
-      async submitProof(
-        commitmentId: string,
-        input: SubmitProofInput,
-      ): Promise<CommitmentDto> {
+      async submitProof(commitmentId: string, input: SubmitProofInput): Promise<CommitmentDto> {
         const response = await fetchJson<{ commitment: CommitmentDto }>(
           getAccessToken,
           `/commitments/${commitmentId}/submit-proof`,
@@ -207,8 +193,11 @@ export const createApiAdapter = (
         return response.commitment;
       },
       async changeCommitment(id, action, input) {
-        const result = await fetchJson<{commitment:CommitmentDto}>(getAccessToken,
-          `/commitments/${id}/${action}`,{method:"POST",body:JSON.stringify(input ?? {})});
+        const result = await fetchJson<{ commitment: CommitmentDto }>(
+          getAccessToken,
+          `/commitments/${id}/${action}`,
+          { method: "POST", body: JSON.stringify(input ?? {}) },
+        );
         return result.commitment;
       },
       async resolveCommitment(commitmentId: string): Promise<CommitmentDto> {
@@ -216,7 +205,8 @@ export const createApiAdapter = (
           getAccessToken,
           `/commitments/${commitmentId}/resolve`,
           {
-            method: "POST", body: "{}",
+            method: "POST",
+            body: "{}",
           },
         );
         return response.commitment;

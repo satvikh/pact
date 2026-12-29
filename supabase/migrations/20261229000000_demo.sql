@@ -112,7 +112,9 @@ begin
     insert into demo_escrows(commitment_id,circle_id,wallet_address,amount,token_symbol,token_mint_address,environment,mode,status)
       values(pid,c.circle_id,addr,c.stake_amount,c.token_symbol,c.token_mint_address,c.environment,c.escrow_mode,'locked')
       returning * into e;
-    update commitments set escrow_reference=e.id::text,status='awaiting_proof',pending=null,
+    update commitments set escrow_reference=e.id::text,status='awaiting_proof',
+      -- The creator could not submit while a delayed lock was pending.
+      pending=case when ts>=c.deadline then 'cancelled' end,
       signed_tx=null,lock_signature=args->>'signature',updated_at=ts where id=pid;
     return;
   end if;
