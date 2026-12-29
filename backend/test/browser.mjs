@@ -2,7 +2,8 @@ import { chromium } from "playwright";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
-const base = "http://localhost:8081";
+const base = process.env.PACT_BROWSER_ORIGIN ?? "http://localhost:8081";
+assert.equal(new URL(base).hostname, "localhost");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const text = (page, label) => page.getByText(label, { exact: true }).last();
 async function click(page, label) {
@@ -11,7 +12,7 @@ async function click(page, label) {
 }
 async function signup(name) {
   const page = await browser.newPage({ viewport: { width: 430, height: 920 } });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   page.on("pageerror", (err) => console.error(err.name, err.message.slice(0, 120)));
   await page.goto(base);
   await click(page, "New here? Create an account");

@@ -40,12 +40,17 @@ export const buildServer = async () => {
     };
   });
 
-  app.get("/health", async () => {
+  app.get("/health", async (_request, reply) => {
     const { error } = await supabase.from("users").select("id").limit(1);
     const chain = await chainService.getHealth();
+    const { data: bucket } = await supabase.storage.getBucket(env.PROOF_STORAGE_BUCKET);
+    const storageReady = bucket?.public === false;
+    const ok = !error && chain.ok && storageReady;
+    if (!ok) reply.code(503);
 
     return {
-      ok: !error && chain.ok,
+      ok,
+      storage: { ok: storageReady },
       app: {
         ok: true,
         nodeEnv: env.NODE_ENV,

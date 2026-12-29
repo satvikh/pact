@@ -24,6 +24,7 @@ for (const mode of devnet ? ["devnet"] : ["mocked", "LiteSVM"])
       const svm = mode === "LiteSVM" ? await setupSvm() : null;
       if (svm) t.after(svm.close);
       const app = await buildServer();
+      assert.equal((await app.inject({ url: "/health" })).statusCode, 200);
       t.after(() => app.close());
       async function signup(name: string) {
         const client = createClient(env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY!, {

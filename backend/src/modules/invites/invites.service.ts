@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { supabase } from "../../lib/supabase.js";
 import { badRequest, conflict, forbidden, internal, notFound } from "../../lib/errors.js";
 import { env } from "../../lib/env.js";
@@ -30,20 +30,17 @@ const buildShareLink = (inviteCode: string) =>
   `${env.FRONTEND_BASE_URL.replace(/\/+$/, "")}/invite/${encodeURIComponent(inviteCode)}`;
 
 const generateInviteCode = () => {
-  let code = "";
-
-  for (let index = 0; index < INVITE_CODE_LENGTH; index += 1) {
-    code += INVITE_CODE_ALPHABET[randomInt(INVITE_CODE_ALPHABET.length)];
-  }
+  // Each byte contributes five unbiased bits to the 32-character alphabet.
+  const code = Array.from(
+    randomBytes(INVITE_CODE_LENGTH),
+    (byte) => INVITE_CODE_ALPHABET[byte & 31],
+  ).join("");
 
   return `PACT-${code}`;
 };
 
 const isUniqueViolation = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  error.code === "23505";
+  typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 
 const assertUsersExist = async (userIds: string[]) => {
   const uniqueUserIds = [...new Set(userIds)];
@@ -101,10 +98,7 @@ export const createInviteForCircle = async (
 
   await assertUsersExist([inviterUserId]);
 
-  const inviterMembership = await findCircleMemberByCircleIdAndUserId(
-    circleId,
-    inviterUserId,
-  );
+  const inviterMembership = await findCircleMemberByCircleIdAndUserId(circleId, inviterUserId);
   const inviterIsMember = circle.creator_user_id === inviterUserId || Boolean(inviterMembership);
 
   if (!inviterIsMember) {
@@ -115,11 +109,11 @@ export const createInviteForCircle = async (
 
   const existingInvite = await findPendingCircleInvite({ circleId, role: input.role });
   if (existingInvite) {
-      return {
-        inviteId: existingInvite.id,
-        inviteCode: existingInvite.invite_code,
-        shareLink: buildShareLink(existingInvite.invite_code),
-      };
+    return {
+      inviteId: existingInvite.id,
+      inviteCode: existingInvite.invite_code,
+      shareLink: buildShareLink(existingInvite.invite_code),
+    };
   }
 
   for (let attempt = 1; attempt <= INVITE_CODE_MAX_ATTEMPTS; attempt += 1) {
@@ -152,9 +146,7 @@ export const createInviteForCircle = async (
   throw internal("Could not create a unique invite code");
 };
 
-export const getInvitePreview = async (
-  inviteCode: string,
-): Promise<GetCircleInviteResponse> => {
+export const getInvitePreview = async (inviteCode: string): Promise<GetCircleInviteResponse> => {
   const invite = await findCircleInvitePreviewByCode(inviteCode);
 
   if (!invite) {

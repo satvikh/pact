@@ -27,7 +27,10 @@ export const createCommitmentBodySchema = z.object({
     .max(env.MAX_DEMO_STAKE_AMOUNT)
     .refine((value) => Number(value.toFixed(6)) === value, "At most six decimal places"),
   tokenSymbol: z.literal(env.TOKEN_SYMBOL).default(env.TOKEN_SYMBOL),
-  tokenMintAddress: z.literal(env.SOLANA_DEMO_TOKEN_MINT).default(env.SOLANA_DEMO_TOKEN_MINT),
+  tokenMintAddress: z
+    .string()
+    .refine((address) => address === env.SOLANA_DEMO_TOKEN_MINT)
+    .default(() => env.SOLANA_DEMO_TOKEN_MINT),
   environment: environmentSchema.default(env.SOLANA_ENVIRONMENT),
   deadline: z.string().datetime(),
   proofType: proofTypeSchema.default("screenshot"),
