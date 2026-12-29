@@ -1,5 +1,8 @@
 name: Pact checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -20,3 +23,12 @@ jobs:
         working-directory: backend
       - run: npm ci && npx tsc --noEmit && npx expo export --platform web
         working-directory: mobile
+      - name: Browser signup, invite, proof and both outcomes
+        run: |
+          (cd backend && npm start) > /tmp/pact-api.log 2>&1 &
+          (cd mobile && npx --yes serve@14.2.4 -s dist -l 8081) > /tmp/pact-web.log 2>&1 &
+          cd backend
+          npx playwright install --with-deps chromium
+          curl --fail --retry 10 --retry-connrefused http://localhost:5001/health
+          curl --fail --retry 10 --retry-connrefused http://localhost:8081/ -o /dev/null
+          node test/browser.mjs
