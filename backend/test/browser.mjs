@@ -45,6 +45,7 @@ try {
   for (const [decision, result, amount] of [
     ["APPROVE", "released", "$100.00"],
     ["REJECT", "forfeited", "$90.00"],
+    ["CANCEL", "released", "$90.00"],
   ]) {
     await owner.goto(base);
     await click(owner, "+");
@@ -58,9 +59,22 @@ try {
       "MM",
       "45",
       "STAKE $10.00 · CREATE PACT",
-      "SUBMIT PROOF",
     ])
       await click(owner, label);
+    if (decision === "CANCEL") {
+      await click(owner, "EDIT DETAILS");
+      await owner.getByPlaceholder("Commitment title").fill("Edited demo");
+      await click(owner, "SAVE CHANGES");
+      await text(owner, "Edited demo").waitFor();
+      await click(owner, "CANCEL PACT & REFUND");
+      await click(owner, "CONFIRM CANCELLATION");
+      await text(owner, "Demo escrow · released").waitFor();
+      await owner.goto(base);
+      await text(owner, amount).waitFor();
+      console.log("cancelled", amount);
+      continue;
+    }
+    await click(owner, "SUBMIT PROOF");
     const chooser = owner.waitForEvent("filechooser");
     await click(owner, "CHOOSE PHOTO");
     await (

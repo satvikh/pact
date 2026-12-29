@@ -121,6 +121,8 @@ export type CommitmentDto = {
     mode: CommitmentEscrowMode;
     reference: string | null;
     status: string;
+    lockSignature: string | null;
+    refundSignature: string | null;
   };
 };
 
