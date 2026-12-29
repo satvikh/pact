@@ -25,4 +25,5 @@ test("stake precision and mandatory locks", () => {
   assert.ok(createCommitmentBodySchema.safeParse(input).success);
   assert.ok(!createCommitmentBodySchema.safeParse({ ...input, lockStake: false }).success);
   assert.ok(!createCommitmentBodySchema.safeParse({ ...input, stakeAmount: 0.0000001 }).success);
+  assert.ok(createCommitmentBodySchema.safeParse({ ...input, stakeAmount: 0.000001 }).success);
 });
